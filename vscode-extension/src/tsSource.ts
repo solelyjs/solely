@@ -41,6 +41,10 @@ export interface MemberInfo {
     returnType: string | null;
     /** 名字在源码中的起始下标 */
     nameIndex: number;
+    /** 紧贴声明上方的文档注释（已压平、截断）；没有则为 null */
+    doc: string | null;
+    /** 是否有函数体：重载声明为 false，实现为 true（取签名时优先实现） */
+    hasBody: boolean;
 }
 
 /** 可以在正则起始位置前出现的字符 */
@@ -156,6 +160,150 @@ export function maskTypeScript(source: string): string {
     }
 
     return out.join('');
+}
+
+/* ============================================================
+ * 文档注释
+ *
+ * 悬停展示的注释只认「紧贴声明上方」的那一段：连续行注释，或一个块注释。
+ * 注释写在装饰器上方、或装饰器与成员之间都认；空行与其它代码仍会截断——
+ * 文件头的分段注释（形如「===== 子组件：xxx =====」的横幅）很容易被误粘到
+ * 下一个成员上。
+ *
+ * 判断「是不是注释」看 masked 文本：真注释在掩码里是空格，字符串里的 `//`
+ * 仍是原文，因此不会被当成注释。
+ * ============================================================ */
+
+/** 悬停空间有限：最多 4 行 / 200 字 */
+const DOC_MAX_LINES = 4;
+const DOC_MAX_CHARS = 200;
+
+function lineStartOf(source: string, index: number): number {
+    const nl = source.lastIndexOf('\n', index - 1);
+    return nl === -1 ? 0 : nl + 1;
+}
+
+/** 行首的缩进（注释被掩码成空格后，仍按原文跳过缩进） */
+function skipIndent(source: string, from: number): number {
+    let i = from;
+    while (i < source.length && (source[i] === ' ' || source[i] === '\t')) i++;
+    return i;
+}
+
+/** 块注释结尾的 `/` 下标 → 去掉标记后的原文；不是真注释返回 null */
+function readBlockBefore(source: string, masked: string, endSlash: number): string | null {
+    // 注释（以及字符串）在掩码里都是空白：先退回整段空白区的起点，再**正向**扫描块注释，
+    // 闭合位置正好落在 endSlash 的那个才是这段文档注释。
+    // 正向扫描能吃掉正文里的 `/*`，也能跳过同一行更早的块注释，避免定位到内层或前一段。
+    let regionStart = endSlash;
+    while (regionStart > 0) {
+        const c = masked[regionStart - 1];
+        if (c !== ' ' && c !== '\t' && c !== '\r' && c !== '\n') break;
+        regionStart--;
+    }
+
+    let open = -1;
+    let i = regionStart;
+    while (true) {
+        const candidate = source.indexOf('/*', i);
+        if (candidate === -1 || candidate >= endSlash) break;
+
+        // 与掩码器同一套规则：块注释在第一个 `*/` 处结束（不支持嵌套）
+        const close = source.indexOf('*/', candidate + 2);
+        if (close === -1 || close + 1 > endSlash) break;
+        if (close + 1 === endSlash) {
+            open = candidate;
+            break;
+        }
+        i = close + 2;
+    }
+    if (open === -1) return null;
+
+    // 行首只能是缩进或另一个块注释（`/* a */ /* b */` 取 b）；有代码则是行尾注释
+    const prefix = source.slice(lineStartOf(source, open), open);
+    if (prefix.trim() !== '' && !/^(?:[ \t]*\/\*[\s\S]*?\*\/)*[ \t]*$/.test(prefix)) return null;
+
+    return source.slice(open + 2, endSlash - 1);
+}
+
+function stripBlockLines(raw: string): string[] {
+    const lines: string[] = [];
+    for (const line of raw.split(/\r?\n/)) {
+        let text = line.trim();
+        // 只剥 JSDoc 的行首装饰（`*` 或 `* `）；`**加粗**` / `*args` 是正文
+        if (text === '*') text = '';
+        else if (text.startsWith('* ') || text.startsWith('*\t')) text = text.slice(1).trim();
+        // `@param` / `@returns` 等标签不再展示：签名里已有参数与返回类型
+        if (text.startsWith('@')) break;
+        if (text) lines.push(text);
+    }
+    return lines;
+}
+
+function finishDoc(lines: string[]): string | null {
+    if (lines.length === 0) return null;
+
+    let text = lines.slice(0, DOC_MAX_LINES).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    if (text.length > DOC_MAX_CHARS) text = `${text.slice(0, DOC_MAX_CHARS - 1)}…`;
+    return text;
+}
+
+/**
+ * 读取紧贴 `index` 之前声明的文档注释；没有则返回 null。
+ * 只取最近的一段：连续两个块注释时，靠下的那个胜出。
+ */
+export function readLeadingDoc(source: string, masked: string, index: number): string | null {
+    const lines: string[] = [];
+    let cursor = index;
+    let first = true;
+
+    while (cursor > 0) {
+        // `cursor` 之前的第一个非空白字符
+        let j = cursor - 1;
+        while (j >= 0 && (source[j] === ' ' || source[j] === '\t' || source[j] === '\r')) j--;
+        if (j < 0) break;
+
+        // 同一行内紧邻的块注释：`/* 说明 *\/ foo()`
+        if (first && source[j] === '/' && masked[j] === ' ' && source[j - 1] === '*') {
+            const block = readBlockBefore(source, masked, j);
+            return block === null ? null : finishDoc(stripBlockLines(block));
+        }
+
+        // 其余情况必须换行：注释独立成行
+        if (source[j] !== '\n') break;
+
+        // 上一行行尾
+        let k = j - 1;
+        while (k >= 0 && (source[k] === ' ' || source[k] === '\t' || source[k] === '\r')) k--;
+        // 空行截断：k 落在空行自己的换行符上
+        if (k < 0 || source[k] === '\n') break;
+
+        // 上一行是块注释的结尾
+        if (source[k] === '/' && masked[k] === ' ' && source[k - 1] === '*') {
+            const block = readBlockBefore(source, masked, k);
+            if (block === null) break;
+            lines.unshift(...stripBlockLines(block));
+            break;
+        }
+
+        // 上一行是整行的 `//` 注释；行首有代码（行尾注释）则不算
+        const lineStart = lineStartOf(source, k);
+        const token = skipIndent(source, lineStart);
+        if (masked[token] !== ' ' || !source.startsWith('//', token)) break;
+
+        const text = source
+            .slice(token, k + 1)
+            .replace(/^\/\/\s?/, '')
+            .trim();
+        if (text.startsWith('@')) break;
+        if (text) lines.unshift(text);
+
+        cursor = lineStart;
+        first = false;
+    }
+
+    return finishDoc(lines);
 }
 
 /** 从 `openIndex` 处的 `{` / `(` / `[` 找到配对的闭合下标，找不到返回 -1 */
@@ -341,6 +489,8 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
         i = skipTrivia(masked, i, bodyEnd);
         if (i >= bodyEnd) break;
 
+        const memberStart = i;
+
         // 装饰器：@Foo(...)
         while (masked[i] === '@') {
             i++;
@@ -354,6 +504,10 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
         }
 
         const declStart = i;
+        // 注释通常写在装饰器上方；写在装饰器与方法之间也认
+        const doc =
+            readLeadingDoc(source, masked, declStart) ??
+            (declStart === memberStart ? null : readLeadingDoc(source, masked, memberStart));
 
         // 修饰符
         let sawModifier = true;
@@ -417,7 +571,8 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
                 cursor = skipSpaces(masked, typeEnd);
             }
 
-            if (masked[cursor] === '{') {
+            const hasBody = masked[cursor] === '{';
+            if (hasBody) {
                 const bodyEndIdx = findMatchingBracket(masked, cursor);
                 if (bodyEndIdx === -1) break;
                 i = bodyEndIdx + 1;
@@ -425,7 +580,7 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
                 i = Math.max(cursor, close + 1);
             }
 
-            members.push({ name, kind, params: params.trim(), returnType, nameIndex });
+            members.push({ name, kind, params: params.trim(), returnType, nameIndex, doc, hasBody });
             continue;
         }
 
@@ -439,12 +594,14 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
                     params: source.slice(arrow.paramsStart, arrow.paramsEnd).trim(),
                     returnType: arrow.returnType,
                     nameIndex,
+                    doc,
+                    hasBody: true,
                 });
                 i = arrow.bodyEnd + 1;
                 continue;
             }
             i = skipToMemberBoundary(masked, i, bodyEnd);
-            members.push({ name, kind: 'property', params: '', returnType: null, nameIndex });
+            members.push({ name, kind: 'property', params: '', returnType: null, nameIndex, doc, hasBody: false });
             continue;
         }
 
@@ -469,20 +626,22 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
                             // 不是返回类型；只有内联函数类型标注或箭头自身的注解才算返回类型
                             returnType: annotated?.returnType ?? arrow.returnType,
                             nameIndex,
+                            doc,
+                            hasBody: true,
                         });
                         i = arrow.bodyEnd + 1;
                         continue;
                     }
                 }
                 i = skipToMemberBoundary(masked, typeEnd, bodyEnd);
-                members.push({ name, kind: 'property', params: '', returnType: null, nameIndex });
+                members.push({ name, kind: 'property', params: '', returnType: null, nameIndex, doc, hasBody: false });
                 continue;
             }
 
             // 类型解析失败时退回旧的启发式扫描，至少保证成员边界不错位
             const legacyEnd = scanTypeEnd(masked, i + 1, bodyEnd);
             i = skipToMemberBoundary(masked, legacyEnd, bodyEnd);
-            members.push({ name, kind: 'property', params: '', returnType: null, nameIndex });
+            members.push({ name, kind: 'property', params: '', returnType: null, nameIndex, doc, hasBody: false });
             continue;
         }
 
@@ -1171,10 +1330,20 @@ export function findMemberText(
     masked: string,
     open: number,
     name: string,
-): { nameIndex: number; text: string } | null {
+): { nameIndex: number; text: string; doc: string | null } | null {
     const found = findMemberIf(text, masked, open, memberName => memberName === name);
     if (!found) return null;
-    return { nameIndex: found.nameIndex, text: text.slice(found.start, found.next).trim() };
+    return {
+        nameIndex: found.nameIndex,
+        text: text.slice(found.start, found.next).trim(),
+        doc: readLeadingDoc(text, masked, found.start),
+    };
+}
+
+/** 读取 `{ name: Type }` 中某个键声明上方的注释 */
+export function findKeyDoc(text: string, masked: string, open: number, name: string): string | null {
+    const found = findMemberIf(text, masked, open, memberName => memberName === name);
+    return found ? readLeadingDoc(text, masked, found.start) : null;
 }
 
 /** 读取 `{ name: Type }` 中 Type 的区间（调用方用它继续解析这个类型） */

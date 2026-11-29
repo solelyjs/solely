@@ -5,9 +5,19 @@ import {
     findAncestorFiles,
     findChainedPropertyClass,
     getDataPropInfoByPath,
+    getMemberDoc,
     getMethodSignatures,
     getPropTypeFromTsFile,
 } from './templateParser';
+
+/** 注释按纯文本追加：注释里的 `*`、`<T>` 不该被当成 Markdown 解析 */
+function appendDoc(contents: vscode.MarkdownString, doc: string | null | undefined): void {
+    if (!doc) return;
+    // appendCodeblock 自带一个空行，避免再多塞一对换行撑大间距
+    if (!contents.value.endsWith('\n')) contents.appendMarkdown('\n');
+    if (!contents.value.endsWith('\n\n')) contents.appendMarkdown('\n');
+    contents.appendText(doc);
+}
 
 export class SolelyHoverProvider implements vscode.HoverProvider {
     async provideHover(
@@ -61,6 +71,7 @@ export class SolelyHoverProvider implements vscode.HoverProvider {
             if (sig) {
                 const contents = new vscode.MarkdownString();
                 contents.appendCodeblock(sig.signature, 'typescript');
+                appendDoc(contents, sig.doc);
                 contents.appendMarkdown(`\n\n*来自 ${source} — Ctrl+点击跳转到定义*`);
                 return new vscode.Hover(contents);
             }
@@ -68,28 +79,26 @@ export class SolelyHoverProvider implements vscode.HoverProvider {
 
         if (ref.kind === 'dataProp') {
             // `$data.a.b`：沿类型链逐级解析，取末段的类型
-            const nested = ref.dataPath && ref.dataPath.length > 0;
             const segments = [...(ref.dataPath ?? []), ref.name];
-            // 单级属性先走原来的快速路径；拿不到类型（可能末段是方法 / 访问器）再沿类型链解析
-            const quickType = nested ? null : getPropTypeFromTsFile(tsPath, ref.name, document.fileName);
-            const pathInfo = quickType ? null : getDataPropInfoByPath(tsPath, document.fileName, segments);
-            const propType = quickType ?? pathInfo?.typeText ?? null;
+            const info = getDataPropInfoByPath(tsPath, document.fileName, segments);
             // 用模板里的原文（含 `?.` / `[0]`），不要显示一条模板里并不存在的规范化路径
             const label = ref.fullExpression || `$data.${segments.join('.')}`;
 
             const contents = new vscode.MarkdownString();
-            if (pathInfo?.memberText) {
+            if (info.memberText) {
                 // 末段是方法 / 访问器：展示声明原文，而不是「在 super({...}) 中声明」那套属性文案
-                contents.appendCodeblock(pathInfo.memberText, 'typescript');
+                contents.appendCodeblock(info.memberText, 'typescript');
+                appendDoc(contents, info.doc);
                 contents.appendMarkdown(`\n\n**Solely 类型成员** \`${label}\`\n\n`);
                 contents.appendMarkdown(`*Ctrl+点击跳转到定义*`);
                 return new vscode.Hover(contents);
             }
-            if (propType) {
-                contents.appendCodeblock(`${label}: ${propType}`, 'typescript');
+            if (info.typeText) {
+                contents.appendCodeblock(`${label}: ${info.typeText}`, 'typescript');
             } else {
                 contents.appendMarkdown(`**Solely 组件属性** \`${label}\`\n\n`);
             }
+            appendDoc(contents, info.doc);
             contents.appendMarkdown(`\n\n在 \`super({...})\` 初始化或 \`interface\` 类型定义中声明。`);
             contents.appendMarkdown(`\n\n*Ctrl+点击跳转到属性定义*`);
             return new vscode.Hover(contents);
@@ -97,6 +106,7 @@ export class SolelyHoverProvider implements vscode.HoverProvider {
 
         if (ref.kind === 'getter') {
             let propType = getPropTypeFromTsFile(tsPath, ref.name, document.fileName);
+            let doc = getMemberDoc(tsPath, ref.name, document.fileName);
             let source = '组件类';
 
             // Walk up the inheritance chain
@@ -105,6 +115,7 @@ export class SolelyHoverProvider implements vscode.HoverProvider {
                 for (const ancestorPath of ancestorPaths) {
                     propType = getPropTypeFromTsFile(ancestorPath, ref.name, document.fileName);
                     if (propType) {
+                        doc = getMemberDoc(ancestorPath, ref.name, document.fileName);
                         source = ancestorPath.split(/[/\\]/).pop()?.replace(/\.ts$/, '') ?? '父类';
                         break;
                     }
@@ -117,6 +128,7 @@ export class SolelyHoverProvider implements vscode.HoverProvider {
             } else {
                 contents.appendMarkdown(`**Solely 属性** \`this.${ref.name}\`\n\n`);
             }
+            appendDoc(contents, doc);
             contents.appendMarkdown(`\n\n*来自 ${source} — Ctrl+点击跳转到定义*`);
             return new vscode.Hover(contents);
         }

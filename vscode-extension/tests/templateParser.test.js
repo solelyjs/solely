@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { installMock, setOpenDocuments, makeDocument } = require('./helpers/vscode');
+const { installMock, setOpenDocuments, makeDocument, Position } = require('./helpers/vscode');
 
 installMock();
 
@@ -911,7 +911,6 @@ test('单文件多组件时，同名方法不会跳到别的类里', () => {
  * ============================================================ */
 
 const { SolelyCompletionProvider } = require('../dist/completionProvider.js');
-const { Position } = require('./helpers/vscode');
 
 function completionAt(text, line, character) {
     const ws = makeWorkspace();
@@ -3017,4 +3016,210 @@ test('同一条错误路径出现在多处时各自定位（诊断按路径缓�
             ["数据属性 'zzz' 在 $data.user.address 的类型中未定义", 2, 27],
         ],
     );
+});
+
+/* ============================================================
+ * 悬停注释
+ * ============================================================ */
+
+test('悬停注释：紧贴声明的行注释 / 块注释会带出，空行与行尾注释会截断', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  // 计算总数',
+        '  // 第二行',
+        '  count(): number { return 0; }',
+        '',
+        '  /* 重置状态 */',
+        '  reset(): void {}',
+        '',
+        '  // 这段不该带出去',
+        '',
+        '  gap(): void {}',
+        '',
+        '  a(): void {} /* 上一个成员的尾注释 */',
+        '  b(): void {}',
+        '',
+        '  /**',
+        '   * 生成标题',
+        '   * @param prefix 前缀',
+        '   */',
+        '  title(prefix: string): string { return prefix; }',
+        '}',
+    ].join('\n'));
+
+    const docs = Object.fromEntries(parser.getMethodSignatures(tsPath).map(item => [item.name, item.doc]));
+    assert.strictEqual(docs.count, '计算总数 第二行');
+    assert.strictEqual(docs.reset, '重置状态');
+    assert.strictEqual(docs.gap, null);
+    assert.strictEqual(docs.b, null);
+    assert.strictEqual(docs.title, '生成标题');
+});
+
+test('悬停注释：$data 类型键、嵌套末段与 super({}) 键的注释都能带出', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'interface Address {',
+        '  // 城市名',
+        '  city: string;',
+        '}',
+        'interface Data {',
+        '  // 父组件消息',
+        '  message: string;',
+        '  address: Address;',
+        '}',
+        'class X extends BaseElement<Data> {',
+        '  constructor() {',
+        '    super({',
+        '      // 计数',
+        '      count: 0,',
+        '    });',
+        '  }',
+        '}',
+    ].join('\n'));
+
+    assert.deepStrictEqual(parser.getDataPropInfoByPath(tsPath, undefined, ['message']), {
+        typeText: 'string',
+        memberText: null,
+        doc: '父组件消息',
+    });
+    assert.deepStrictEqual(parser.getDataPropInfoByPath(tsPath, undefined, ['address', 'city']), {
+        typeText: 'string',
+        memberText: null,
+        doc: '城市名',
+    });
+    assert.deepStrictEqual(parser.getDataPropInfoByPath(tsPath, undefined, ['count']), {
+        typeText: null,
+        memberText: null,
+        doc: '计数',
+    });
+});
+
+test('悬停注释：写在装饰器上方的注释能带出，装饰器与成员之间也识别', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  // 带装饰器的说明',
+        '  @foo()',
+        '  decorated(): void {}',
+        '',
+        '  @bar()',
+        '  // 装饰器后方的说明',
+        '  inner(): void {}',
+        '}',
+    ].join('\n'));
+
+    const docs = Object.fromEntries(parser.getMethodSignatures(tsPath).map(item => [item.name, item.doc]));
+    assert.strictEqual(docs.decorated, '带装饰器的说明');
+    assert.strictEqual(docs.inner, '装饰器后方的说明');
+});
+
+test('悬停注释：重载声明时优先取实现上的签名与注释', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  parse(value: string): number;',
+        '  // 解析数字',
+        '  parse(value: number): number { return value; }',
+        '}',
+    ].join('\n'));
+
+    const signature = parser.getMethodSignatures(tsPath).find(item => item.name === 'parse');
+    assert.ok(signature);
+    assert.strictEqual(signature.signature, 'parse(value: number): number');
+    assert.strictEqual(signature.doc, '解析数字');
+});
+
+test('hoverProvider：注释经 appendText 转义，不会被当作 Markdown 解析', async () => {
+    const ws = makeWorkspace();
+    const document = makeComponent(ws, {
+        html: '<div>{{ this.compute() }}</div>',
+        ts: [
+            "import { BaseElement } from 'solely';",
+            "import tpl from './index.html?solely';",
+            'class X extends BaseElement<{}> {',
+            '  // 支持 *通配* 与 <T> 泛型',
+            '  compute(): number { return 1; }',
+            '}',
+        ].join('\n'),
+    });
+
+    const { SolelyHoverProvider } = require('../dist/hoverProvider.js');
+    const hover = await new SolelyHoverProvider().provideHover(document, new Position(0, 15));
+
+    assert.ok(hover, '应当有悬停内容');
+    assert.match(hover.contents.value, /compute\(\): number/);
+    // appendText 会转义 Markdown 语法字符，注释里的 * 不会被渲染成斜体
+    assert.ok(hover.contents.value.includes('支持 \\*通配\\* 与 <T> 泛型'));
+});
+
+test('悬停注释：注释只写在重载声明上时，实现也能带出', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  // 重载声明上的说明',
+        '  parse(value: string): number;',
+        '  parse(value: number): number { return value; }',
+        '}',
+    ].join('\n'));
+
+    const signature = parser.getMethodSignatures(tsPath).find(item => item.name === 'parse');
+    assert.ok(signature);
+    assert.strictEqual(signature.signature, 'parse(value: number): number');
+    assert.strictEqual(signature.doc, '重载声明上的说明');
+});
+
+test('悬停注释：块注释正文里的 * 与 /* 不会破坏解析', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  /* **加粗** 与 *args 保留原文 */',
+        '  bold(): void {}',
+        '',
+        '  /* 用 /*tmp 目录，注意结尾 */',
+        '  nested(): void {}',
+        '}',
+    ].join('\n'));
+
+    const docs = Object.fromEntries(parser.getMethodSignatures(tsPath).map(item => [item.name, item.doc]));
+    assert.strictEqual(docs.bold, '**加粗** 与 *args 保留原文');
+    assert.strictEqual(docs.nested, '用 /*tmp 目录，注意结尾');
+});
+
+test('悬停注释：super 键与同名 getter 并存时，类型与注释同源', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'interface Data { other: string }',
+        'class X extends BaseElement<Data> {',
+        '  constructor() { super({ count: 0 }); }',
+        '  // 计数上限',
+        '  get count(): number { return 1; }',
+        '}',
+    ].join('\n'));
+
+    assert.deepStrictEqual(parser.getDataPropInfoByPath(tsPath, undefined, ['count']), {
+        typeText: 'number',
+        memberText: null,
+        doc: '计数上限',
+    });
+});
+
+test('悬停注释：多行正文含 /* 与同行紧挨多个块注释时取最近一段', () => {
+    const ws = makeWorkspace();
+    const tsPath = ws.write('comp.ts', [
+        'class X extends BaseElement<Data> {',
+        '  /**',
+        '   * 路径 /*tmp 说明',
+        '   * 第二行',
+        '   */',
+        '  multi(): void {}',
+        '',
+        '  /* a */ /* b */',
+        '  two(): void {}',
+        '}',
+    ].join('\n'));
+
+    const docs = Object.fromEntries(parser.getMethodSignatures(tsPath).map(item => [item.name, item.doc]));
+    assert.strictEqual(docs.multi, '路径 /*tmp 说明 第二行');
+    assert.strictEqual(docs.two, 'b');
 });

@@ -5,6 +5,7 @@ import {
     ClassInfo,
     MemberInfo,
     escapeRegex,
+    findKeyDoc,
     findKeyIndex,
     findKeyType,
     findMatchingBracket,
@@ -160,6 +161,8 @@ export interface MethodSignature {
     name: string;
     signature: string;
     range: vscode.Range;
+    /** 紧贴方法声明上方的注释（已压平、截断） */
+    doc: string | null;
 }
 
 /* ============================================================
@@ -417,13 +420,43 @@ export function extractDataPropsFromTs(tsPath: string, htmlPath?: string): strin
 }
 
 /** `$data.a.b` 整条路径末段的信息：数据键给类型原文，方法 / 访问器给声明原文 */
-export function getDataPropInfoByPath(
-    tsPath: string,
-    htmlPath: string | undefined,
-    segments: string[],
-): { typeText: string | null; memberText: string | null } {
-    const result = resolveDataPath(tsPath, resolveComponentClass(tsPath, htmlPath), segments);
-    return { typeText: result.typeText, memberText: result.memberText };
+export interface DataPropInfo {
+    typeText: string | null;
+    memberText: string | null;
+    /** 末段声明上方的注释（已压平、截断） */
+    doc: string | null;
+}
+
+export function getDataPropInfoByPath(tsPath: string, htmlPath: string | undefined, segments: string[]): DataPropInfo {
+    const cls = resolveComponentClass(tsPath, htmlPath);
+    const result = resolveDataPath(tsPath, cls, segments);
+    if (result.found) {
+        return { typeText: result.typeText, memberText: result.memberText, doc: result.doc };
+    }
+
+    // `resolveDataPath` 只认类型体；单级属性还可能声明在 super({...}) 里，
+    // 或来自组件类 getter（`$data.foo` 实际读的是 `get foo()`）
+    if (segments.length !== 1) return { typeText: null, memberText: null, doc: null };
+    const name = segments[0];
+    const source = loadSource(tsPath);
+    if (!source) return { typeText: null, memberText: null, doc: null };
+
+    const getter = collectMembers(tsPath, htmlPath).find(m => m.name === name && m.kind === 'getter');
+    const getterType = getter?.returnType?.replace(/\s+/g, ' ').trim() ?? null;
+
+    const superOpen = findSuperObject(source, cls);
+    if (superOpen !== null && readObjectLiteralKeys(source.masked, superOpen).includes(name)) {
+        const superDoc = findKeyDoc(source.text, source.masked, superOpen, name);
+        // 类型与注释取同一来源：`as` 断言优先，其次 getter，最后才是无类型的 super 键
+        const superType = getSuperPropAsType(source, superOpen, name);
+        if (superType) return { typeText: superType, memberText: null, doc: superDoc ?? getter?.doc ?? null };
+        if (getter) return { typeText: getterType, memberText: null, doc: getter.doc ?? superDoc };
+        return { typeText: null, memberText: null, doc: superDoc };
+    }
+
+    if (getter) return { typeText: getterType, memberText: null, doc: getter.doc };
+
+    return { typeText: null, memberText: null, doc: null };
 }
 
 /** `$data.a.` 之后可补全的下一级键 */
@@ -1245,15 +1278,26 @@ export function getMethodSignatures(tsPath: string, htmlPath?: string): MethodSi
     if (!source) return [];
 
     const lineStarts = computeLineStarts(source.text);
-    const signatures: MethodSignature[] = [];
-    const seen = new Set<string>();
-
+    // 同名成员可能是「重载声明 + 实现」：优先保留带函数体的实现，
+    // 否则写在实现上的注释会跟着重载声明一起丢掉
+    const byName = new Map<string, MemberInfo>();
     for (const member of collectMembers(tsPath, htmlPath)) {
         if (member.kind === 'property' || member.kind === 'getter' || member.kind === 'setter') continue;
         if (NON_CALLABLE.has(member.name)) continue;
-        if (seen.has(member.name)) continue;
-        seen.add(member.name);
 
+        const existing = byName.get(member.name);
+        if (!existing) {
+            byName.set(member.name, member);
+            continue;
+        }
+
+        const pick = member.hasBody && !existing.hasBody ? member : existing;
+        // 注释只写在重载声明上时，跟着实现一起带出去
+        byName.set(member.name, pick.doc ? pick : { ...pick, doc: existing.doc ?? member.doc });
+    }
+
+    const signatures: MethodSignature[] = [];
+    for (const member of byName.values()) {
         const from = offsetToLineCol(lineStarts, member.nameIndex);
         const to = offsetToLineCol(lineStarts, member.nameIndex + member.name.length);
 
@@ -1261,6 +1305,7 @@ export function getMethodSignatures(tsPath: string, htmlPath?: string): MethodSi
             name: member.name,
             signature: formatSignature(member),
             range: new vscode.Range(from.line, from.col, to.line, to.col),
+            doc: member.doc,
         });
     }
 
@@ -1285,10 +1330,8 @@ export function getPropTypeFromTsFile(tsPath: string, propName: string, htmlPath
     // 2. super({ prop: value as Type })
     const superOpen = findSuperObject(source, cls);
     if (superOpen !== null) {
-        const asMatch = new RegExp(`\\b${escapeRegex(propName)}\\s*:\\s*[^,}\\n]*?\\bas\\s+([\\w<>\\[\\]| ]+)`).exec(
-            source.text.slice(superOpen),
-        );
-        if (asMatch) return asMatch[1].trim();
+        const asType = getSuperPropAsType(source, superOpen, propName);
+        if (asType) return asType;
     }
 
     // 3. getter 返回类型
@@ -1297,6 +1340,22 @@ export function getPropTypeFromTsFile(tsPath: string, propName: string, htmlPath
     if (getter?.returnType) return getter.returnType.replace(/\s+/g, ' ').trim();
 
     return null;
+}
+
+/** `super({ prop: value as Type })` 里的显式类型断言 */
+function getSuperPropAsType(source: SourceInfo, superOpen: number, propName: string): string | null {
+    const asMatch = new RegExp(`\\b${escapeRegex(propName)}\\s*:\\s*[^,}\\n]*?\\bas\\s+([\\w<>\\[\\]| ]+)`).exec(
+        source.text.slice(superOpen),
+    );
+    return asMatch ? asMatch[1].trim() : null;
+}
+
+/**
+ * 组件类成员声明上方的注释。
+ * 不限定 kind：`this.xxx` 既可能是 getter 也可能是属性，两者的注释都值得展示。
+ */
+export function getMemberDoc(tsPath: string, name: string, htmlPath?: string): string | null {
+    return collectMembers(tsPath, htmlPath).find(member => member.name === name)?.doc ?? null;
 }
 
 /** 获取组件所有有效成员名（方法 + getter + 数据属性），包含继承链 */

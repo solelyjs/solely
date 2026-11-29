@@ -161,6 +161,11 @@ const vscode = {
             this.value += text;
             return this;
         }
+        appendText(text) {
+            // 真实 VS Code 的 appendText 会转义 Markdown 语法字符
+            this.value += text.replace(/[\\`*_{}\[\]()#+\-.!]/g, '\\$&');
+            return this;
+        }
     },
     CompletionItem: class {
         constructor(label, kind) {

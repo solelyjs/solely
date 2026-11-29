@@ -18,6 +18,7 @@ import {
     findKeyIndex,
     findKeyType,
     findKeyTypeRange,
+    findKeyDoc,
     findMatchingBracket,
     findMemberText,
     readIdentifier,
@@ -278,6 +279,8 @@ export interface DataPathResult {
     typeText: string | null;
     /** 末段是方法 / 访问器时的声明原文（悬停用），普通数据键为 null */
     memberText: string | null;
+    /** 末段声明上方的文档注释（悬停用） */
+    doc: string | null;
     /** 最后一段的类型体（补全下一级用） */
     refs: TypeBodyRef[];
 }
@@ -299,6 +302,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
     let location: { path: string; index: number } | null = null;
     let typeText: string | null = null;
     let memberText: string | null = null;
+    let doc: string | null = null;
     // 整条路径共用一个上下文：memo / 源码缓存跨段复用，否则每段都要重新 stat
     const ctx = createContext();
 
@@ -312,6 +316,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
                 location: null,
                 typeText: null,
                 memberText: null,
+                doc: null,
                 refs: [],
             };
         }
@@ -319,6 +324,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
         let hit: { path: string; index: number } | null = null;
         let hitType: string | null = null;
         let hitMemberText: string | null = null;
+        let hitDoc: string | null = null;
         let unreadable = false;
         const next: TypeBodyRef[] = [];
 
@@ -346,6 +352,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
                 if (!hit) {
                     hit = { path: body.path, index: member.nameIndex };
                     hitMemberText = member.text;
+                    hitDoc = member.doc;
                 }
                 // 方法 / 访问器的返回值类型不继续展开：末段是它本身，没有「下一级」
                 continue;
@@ -359,6 +366,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
             if (!hit) {
                 hit = { path: body.path, index: keyIndex };
                 hitType = findKeyType(source.text, source.masked, body.open, segment);
+                hitDoc = findKeyDoc(source.text, source.masked, body.open, segment);
             }
             next.push(...resolveKeyTypeBodies(body, segment, ctx));
         }
@@ -374,6 +382,7 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
                 location: null,
                 typeText: null,
                 memberText: null,
+                doc: null,
                 refs: [],
             };
         }
@@ -381,10 +390,11 @@ export function resolveDataPath(tsPath: string, cls: ClassInfo | null, segments:
         location = hit;
         typeText = hitType;
         memberText = hitMemberText;
+        doc = hitDoc;
         refs = next;
     }
 
-    return { found: true, incomplete, missingAt: null, location, typeText, memberText, refs };
+    return { found: true, incomplete, missingAt: null, location, typeText, memberText, doc, refs };
 }
 
 /** 某个键的**类型**解析出的类型体（对象 / interface / 别名 / 导入链） */
