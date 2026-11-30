@@ -6,8 +6,10 @@
 import { BaseElement, CustomElement } from '../../../runtime/component';
 import { normalizeSize, type SizeInput } from '../../../shared/size';
 import { parseBooleanAttribute } from '../../../shared/boolean';
+import { oneOf } from '../../../shared/enum';
 import { toRaw } from '../../../runtime/reactivity';
 import { computePosition, observePosition } from '../../../shared/floating/position';
+import type { Placement } from '../../../shared/floating/types';
 import { registerOverlay, type OverlayHandle } from '../../../shared/floating/overlay-stack';
 import {
     checkFormValidity,
@@ -39,6 +41,9 @@ import './option';
 /** 用于生成 shadow DOM 内部唯一的 id（listbox / option） */
 let selectInstanceCounter = 0;
 
+/** dropdown-align 合法值；非法值由 oneOf 回落到 center */
+const DROPDOWN_ALIGNS = ['start', 'center', 'end'] as const;
+
 /** 挂载了已渲染选项引用的内容节点，避免高亮移动时重复重建 DOM */
 type OptionContentWithRef = HTMLElement & { __solelyOptionRef?: SelectOptionType };
 
@@ -60,6 +65,7 @@ type OptionContentWithRef = HTMLElement & { __solelyOptionRef?: SelectOptionType
         { name: 'required', type: 'boolean', default: false, reflect: true },
         { name: 'defaultValue', type: 'string', default: '' },
         { name: 'invalidMessage', type: 'string', default: '' },
+        { name: 'dropdownAlign', type: 'string', default: 'center' },
     ],
 })
 class SolelySelect
@@ -179,6 +185,7 @@ class SolelySelect
         if (this.$data.hasFooterSlot === undefined) this.$data.hasFooterSlot = false;
         if (this.$data.activeIndex === undefined) this.$data.activeIndex = -1;
         if (this.$data.dropdownPlacement === undefined) this.$data.dropdownPlacement = 'bottom';
+        if (this.$data.dropdownAlign === undefined) this.$data.dropdownAlign = 'center';
 
         const adapter: FormAdapter<SelectValue> = {
             family: 'scalar',
@@ -394,6 +401,17 @@ class SolelySelect
     }
 
     /**
+     * 首选方位：底边 + 配置的水平对齐。
+     * flip 由基座完成，且会保持同一对齐方式（bottomLeft ↔ topLeft）。
+     */
+    private resolveDropdownPlacement(): Placement {
+        const align = oneOf(this.$data.dropdownAlign, DROPDOWN_ALIGNS, 'center');
+        if (align === 'start') return 'bottomLeft';
+        if (align === 'end') return 'bottomRight';
+        return 'bottom';
+    }
+
+    /**
      * 用浮层基座的纯函数定位下拉层。
      * 以实际测量高度参与 flip/shift，不再写死 256px；fixed 坐标系避免被祖先 overflow 裁剪。
      */
@@ -412,7 +430,7 @@ class SolelySelect
                 height: dropdown.offsetHeight || dropdownRect.height,
             },
             {
-                placement: 'bottom',
+                placement: this.resolveDropdownPlacement(),
                 // fixed 可用区域不含滚动条；jsdom 的 clientWidth 为 0，回退到 innerWidth
                 viewport: {
                     width: document.documentElement.clientWidth || window.innerWidth,
@@ -799,6 +817,11 @@ class SolelySelect
         if (name === 'default-value' && this.initialized) {
             // C-FORM-09：显式设置 defaultValue 时立即替换重置目标
             setFormDefault(this, this.normalizeValue(this.$data.defaultValue));
+            return;
+        }
+        if (name === 'dropdown-align') {
+            // 展开状态下立即按新对齐方式重定位，无需关闭重开或等滚动/resize
+            if (this.$data.isOpen) this.positionDropdown();
             return;
         }
         if (name !== 'options' || !this.initialized) return;

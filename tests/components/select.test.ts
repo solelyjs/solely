@@ -1108,3 +1108,47 @@ describe('solely-select 清除按钮与下拉箭头', () => {
         expect(arrow.getAttribute('aria-hidden')).toBe('true');
     });
 });
+
+describe('solely-select 下拉水平对齐', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    /**
+     * jsdom 无布局能力：锚点给固定 100×32 的矩形，下拉层尺寸为 0，
+     * 因此 left 只由对齐方式决定 —— center 150、start 100、end 200。
+     */
+    function stubAnchorRect(el: any) {
+        el.getBoundingClientRect = () => ({
+            x: 100,
+            y: 100,
+            left: 100,
+            right: 200,
+            top: 100,
+            bottom: 132,
+            width: 100,
+            height: 32,
+            toJSON: () => ({}),
+        });
+    }
+
+    it('center 居中、start/end 对齐触发器左右边缘，且展开时改属性立即重定位', async () => {
+        const el = createSelect();
+        stubAnchorRect(el);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        expect(dropdown.style.left).toBe('150px');
+
+        el.setAttribute('dropdown-align', 'start');
+        expect(dropdown.style.left).toBe('100px');
+
+        el.setAttribute('dropdown-align', 'end');
+        expect(dropdown.style.left).toBe('200px');
+
+        // 非法值回落到 center
+        el.setAttribute('dropdown-align', 'left');
+        expect(dropdown.style.left).toBe('150px');
+    });
+});

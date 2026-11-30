@@ -37,6 +37,29 @@
         </div>
     </div>
 
+    <!-- 下拉对齐 -->
+    <div class="demo-block">
+        <h3 class="demo-block-title">下拉对齐</h3>
+        <p class="demo-block-desc">三个下拉的触发框宽度相同（都选中「选项一」），面板因长选项而被撑得更宽。分别打开对比面板与触发框的位置：center 居中（默认）、start 左缘对齐、end 右缘对齐。触发器宽度随选中项变化时，center 会让面板跟着左右漂移，改用 start / end 可固定一侧锚点。第二行用内联 width: auto 覆盖示例默认的固定宽度，并选中不同长度的选项，可直接对比：center 面板的绝对位置随触发器宽度左右移动，start 则始终贴合触发器左缘。</p>
+        <div class="demo-box">
+            <div class="demo-preview">
+                <solely-select dropdown-align="center" value="1" options='[{"label":"选项一","value":"1"},{"label":"一个明显更长的选项文本，用来撑宽面板以观察对齐差异","value":"2"}]'></solely-select>
+                <solely-select dropdown-align="start" value="1" options='[{"label":"选项一","value":"1"},{"label":"一个明显更长的选项文本，用来撑宽面板以观察对齐差异","value":"2"}]'></solely-select>
+                <solely-select dropdown-align="end" value="1" options='[{"label":"选项一","value":"1"},{"label":"一个明显更长的选项文本，用来撑宽面板以观察对齐差异","value":"2"}]'></solely-select>
+                <p class="demo-subtitle">触发器宽度不同时（width: auto）</p>
+                <solely-select dropdown-align="center" value="short" style="width: auto;" options='[{"label":"短","value":"short"},{"label":"一个明显更长的选项文本，用来撑宽触发器","value":"long"}]'></solely-select>
+                <solely-select dropdown-align="center" value="long" style="width: auto;" options='[{"label":"短","value":"short"},{"label":"一个明显更长的选项文本，用来撑宽触发器","value":"long"}]'></solely-select>
+                <solely-select dropdown-align="start" value="short" style="width: auto;" options='[{"label":"短","value":"short"},{"label":"一个明显更长的选项文本，用来撑宽触发器","value":"long"}]'></solely-select>
+                <solely-select dropdown-align="start" value="long" style="width: auto;" options='[{"label":"短","value":"short"},{"label":"一个明显更长的选项文本，用来撑宽触发器","value":"long"}]'></solely-select>
+            </div>
+            <div class="demo-code">
+                <pre><code><span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">dropdown-align</span>=<span class="code-value">"center"</span> <span class="code-attr">value</span>=<span class="code-value">"1"</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span>
+<span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">dropdown-align</span>=<span class="code-value">"start"</span> <span class="code-attr">value</span>=<span class="code-value">"1"</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span>
+<span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">dropdown-align</span>=<span class="code-value">"end"</span> <span class="code-attr">value</span>=<span class="code-value">"1"</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span></code></pre>
+            </div>
+        </div>
+    </div>
+
     <!-- 可清除 -->
     <div class="demo-block">
         <h3 class="demo-block-title">可清除</h3>
@@ -725,6 +748,13 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
                     <td>string</td>
                     <td>''</td>
                 </tr>
+                <tr>
+                    <td>dropdown-align</td>
+                    <td>dropdownAlign</td>
+                    <td>下拉层水平对齐：start 左缘对齐、center 居中、end 右缘对齐</td>
+                    <td>'start' | 'center' | 'end'</td>
+                    <td>'center'</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -1063,6 +1093,7 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
   <span class="code-attr">required</span>?: <span class="code-type">boolean</span>;  <span class="code-comment">// 是否必选</span>
   <span class="code-attr">defaultValue</span>?: <span class="code-type">string</span>; <span class="code-comment">// 重置默认值</span>
   <span class="code-attr">invalidMessage</span>?: <span class="code-type">string</span>; <span class="code-comment">// 自定义校验提示</span>
+  <span class="code-attr">dropdownAlign</span>?: <span class="code-type">'start' | 'center' | 'end'</span>; <span class="code-comment">// 下拉水平对齐（默认 center）</span>
 }</code></pre>
         </div>
         <p class="api-block-desc" style="margin-top: 12px;">

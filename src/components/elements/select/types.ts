@@ -5,6 +5,17 @@
 export type SelectSize = 'small' | 'medium' | 'large';
 
 /**
+ * 下拉层的水平对齐方式（相对于触发器）：
+ * - center（默认）：与触发器中心对齐；
+ * - start：与触发器左缘对齐；
+ * - end：与触发器右缘对齐。
+ *
+ * 触发器宽度随选中项文本变化时（自适应宽度），center 会让面板随宽度变化左右漂移；
+ * 这类场景改用 start / end，面板位置只取决于触发器的一侧边缘。
+ */
+export type SelectDropdownAlign = 'start' | 'center' | 'end';
+
+/**
  * Select 的值
  * 单选为字符串，多选为字符串数组
  */
@@ -75,6 +86,11 @@ export interface SelectProps {
     defaultValue?: string;
     /** 自定义校验失败提示 */
     invalidMessage?: string;
+    /**
+     * 下拉层水平对齐：start / center（默认）/ end。
+     * flip 到上方时保持同一对齐方式（左对齐翻到上方仍是左对齐）。
+     */
+    dropdownAlign?: SelectDropdownAlign;
 }
 
 /**
