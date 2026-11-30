@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-11-30
+
+### Added
+
+- **select**: 新增 `dropdown-align` 属性（`start` / `center` / `end`，默认 `center`），控制下拉面板相对触发器的水平对齐；复用浮层 `Placement`，flip 到上方时保持同一对齐方式。展开状态下修改属性会立即重定位，非法值回落到 `center`
+
 ## [0.8.1] - 2026-11-22
 
 ### Fixed
@@ -1099,7 +1105,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/solelyjs/solely/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/solelyjs/solely/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/solelyjs/solely/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/solelyjs/solely/compare/v0.7.0...v0.7.1
