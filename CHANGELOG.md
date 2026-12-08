@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-08
+
 ### Added
 
 - **select**: 新增 `dropdown-placement` 属性（`auto` / `top` / `bottom`，默认 `auto`），控制下拉面板展开方向；`top` / `bottom` 固定方向，所选侧空间不足时收缩面板高度（内容滚动），空间过小时回退为自动翻转。展开状态下修改属性会立即重定位，非法值回落到 `auto`
@@ -1109,7 +1111,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/solelyjs/solely/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/solelyjs/solely/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/solelyjs/solely/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/solelyjs/solely/compare/v0.7.1...v0.8.0
