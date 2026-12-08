@@ -32,7 +32,14 @@ import {
     type FormAdapter,
     type FormValidationResult,
 } from '../../../shared/form-associated';
-import type { SelectProps, SelectOption as SelectOptionType, SelectMethods, SelectValue, SelectSize } from './types';
+import type {
+    SelectProps,
+    SelectOption as SelectOptionType,
+    SelectMethods,
+    SelectValue,
+    SelectSize,
+    SelectDropdownPlacement,
+} from './types';
 import styles from './style.css?inline';
 import template from './index.html?solely';
 // 注册声明式选项 <solely-select-option>，用户只引入 select 即可使用
@@ -43,6 +50,15 @@ let selectInstanceCounter = 0;
 
 /** dropdown-align 合法值；非法值由 oneOf 回落到 center */
 const DROPDOWN_ALIGNS = ['start', 'center', 'end'] as const;
+
+/** dropdown-placement 合法值；auto = 下方优先、空间不足自动翻转（旧行为） */
+const DROPDOWN_PLACEMENTS = ['auto', 'top', 'bottom'] as const;
+
+/**
+ * 固定方向（top / bottom）时，所选侧的最小可用高度（约两行选项）。
+ * 低于该值时退化为 auto 翻转：继续收缩只会得到不可用的面板，或压住触发器。
+ */
+const MIN_FIXED_SIDE_SPACE = 64;
 
 /** 挂载了已渲染选项引用的内容节点，避免高亮移动时重复重建 DOM */
 type OptionContentWithRef = HTMLElement & { __solelyOptionRef?: SelectOptionType };
@@ -66,6 +82,7 @@ type OptionContentWithRef = HTMLElement & { __solelyOptionRef?: SelectOptionType
         { name: 'defaultValue', type: 'string', default: '' },
         { name: 'invalidMessage', type: 'string', default: '' },
         { name: 'dropdownAlign', type: 'string', default: 'center' },
+        { name: 'dropdownPlacement', type: 'string', default: 'auto' },
     ],
 })
 class SolelySelect
@@ -76,7 +93,8 @@ class SolelySelect
             closing: boolean;
             selectedLabel: string;
             parsedOptions: SelectOptionType[];
-            dropdownPlacement: 'top' | 'bottom';
+            /** 实际展开方向，由 positionDropdown 回写；模板 :class 与收起动画以此为准。用户配置见 SelectProps.dropdownPlacement */
+            dropdownSide: 'top' | 'bottom';
             useSlot: boolean; // 是否使用插槽
             slotOptions: Array<{
                 value: string;
@@ -184,7 +202,7 @@ class SolelySelect
         if (this.$data.hasHeaderSlot === undefined) this.$data.hasHeaderSlot = false;
         if (this.$data.hasFooterSlot === undefined) this.$data.hasFooterSlot = false;
         if (this.$data.activeIndex === undefined) this.$data.activeIndex = -1;
-        if (this.$data.dropdownPlacement === undefined) this.$data.dropdownPlacement = 'bottom';
+        if (this.$data.dropdownSide === undefined) this.$data.dropdownSide = 'bottom';
         if (this.$data.dropdownAlign === undefined) this.$data.dropdownAlign = 'center';
 
         const adapter: FormAdapter<SelectValue> = {
@@ -336,8 +354,8 @@ class SolelySelect
     getDropdownClasses(): Record<string, boolean> {
         return {
             'select__dropdown--closing': !!this.$data.closing,
-            'select__dropdown--top': this.$data.dropdownPlacement === 'top',
-            'select__dropdown--bottom': this.$data.dropdownPlacement === 'bottom',
+            'select__dropdown--top': this.$data.dropdownSide === 'top',
+            'select__dropdown--bottom': this.$data.dropdownSide === 'bottom',
         };
     }
 
@@ -401,50 +419,76 @@ class SolelySelect
     }
 
     /**
-     * 首选方位：底边 + 配置的水平对齐。
-     * flip 由基座完成，且会保持同一对齐方式（bottomLeft ↔ topLeft）。
+     * 首选方位：dropdown-placement（auto/top/bottom）+ dropdown-align 组合。
+     * - auto（默认）：下方优先，flip 由基座完成（bottomLeft ↔ topLeft），旧行为；
+     * - top / bottom：固定该侧，空间足够时关闭 flip；空间不足时由 positionDropdown 收缩高度，
+     *   过小则回退为自动翻转。
      */
-    private resolveDropdownPlacement(): Placement {
+    private resolveDropdownPlacement(side: SelectDropdownPlacement): Placement {
         const align = oneOf(this.$data.dropdownAlign, DROPDOWN_ALIGNS, 'center');
-        if (align === 'start') return 'bottomLeft';
-        if (align === 'end') return 'bottomRight';
-        return 'bottom';
+        const useTop = side === 'top';
+        if (align === 'start') return useTop ? 'topLeft' : 'bottomLeft';
+        if (align === 'end') return useTop ? 'topRight' : 'bottomRight';
+        return useTop ? 'top' : 'bottom';
     }
 
     /**
      * 用浮层基座的纯函数定位下拉层。
      * 以实际测量高度参与 flip/shift，不再写死 256px；fixed 坐标系避免被祖先 overflow 裁剪。
+     * 固定方向（top / bottom）时把面板高度限制在所选侧可用空间内，
+     * 保证面板贴住触发器而不覆盖它；所选侧空间过小时退化为 auto 翻转。
      */
     private positionDropdown(): void {
         const dropdown = this._dropdown;
         if (!dropdown || !dropdown.isConnected) return;
 
         const anchorRect = this.getBoundingClientRect();
+        const placementMode = oneOf(this.$data.dropdownPlacement, DROPDOWN_PLACEMENTS, 'auto');
+        // fixed 可用区域不含滚动条；jsdom 的 clientWidth 为 0，回退到 innerWidth
+        const viewport = {
+            width: document.documentElement.clientWidth || window.innerWidth,
+            height: document.documentElement.clientHeight || window.innerHeight,
+        };
+        const offset = 4;
+        const boundaryPadding = 8;
+
+        // 先恢复样式表默认的最大高度，避免上一次固定方向的钳制值影响测量
+        dropdown.style.maxHeight = '';
         const dropdownRect = dropdown.getBoundingClientRect();
+        // 入场动画可能带 transform，getBoundingClientRect() 会返回变换后的尺寸；
+        // 定位统一用布局尺寸，避免首次 flip/shift 按错误尺寸钳制。
+        const width = dropdown.offsetWidth || dropdownRect.width;
+        let height = dropdown.offsetHeight || dropdownRect.height;
+
+        // 固定方向：所选侧空间不足时收缩面板高度（内容滚动），使其贴住触发器、不覆盖触发器
+        const sideSpace =
+            placementMode === 'top'
+                ? anchorRect.top - boundaryPadding - offset
+                : viewport.height - anchorRect.bottom - boundaryPadding - offset;
+        const fixedSideUsable = placementMode !== 'auto' && sideSpace >= MIN_FIXED_SIDE_SPACE;
+        if (fixedSideUsable && sideSpace < height) {
+            dropdown.style.maxHeight = `${sideSpace}px`;
+            height = dropdown.offsetHeight || height;
+        }
+
         const result = computePosition(
             anchorRect,
+            { width, height },
             {
-                // 入场动画可能带 transform，getBoundingClientRect() 会返回变换后的尺寸；
-                // 定位统一用布局尺寸，避免首次 flip/shift 按错误尺寸钳制。
-                width: dropdown.offsetWidth || dropdownRect.width,
-                height: dropdown.offsetHeight || dropdownRect.height,
-            },
-            {
-                placement: this.resolveDropdownPlacement(),
-                // fixed 可用区域不含滚动条；jsdom 的 clientWidth 为 0，回退到 innerWidth
-                viewport: {
-                    width: document.documentElement.clientWidth || window.innerWidth,
-                    height: document.documentElement.clientHeight || window.innerHeight,
-                },
-                offset: 4,
-                boundaryPadding: 8,
-                flip: true,
+                placement: this.resolveDropdownPlacement(placementMode),
+                viewport,
+                offset,
+                boundaryPadding,
+                // auto 保留"下方优先、空间不足翻转"；固定方向仅在空间过小时回退翻转
+                flip: placementMode === 'auto' || !fixedSideUsable,
                 shift: true,
                 strategy: 'fixed',
             },
         );
 
         const side = result.placement.startsWith('top') ? 'top' : 'bottom';
+        // 回写实际方向：模板 :class 以此为入场/收起动画方向，避免重渲染与实际方向脱节
+        if (this.$data.dropdownSide !== side) this.$data.dropdownSide = side;
         dropdown.classList.toggle('select__dropdown--top', side === 'top');
         dropdown.classList.toggle('select__dropdown--bottom', side !== 'top');
 
@@ -819,8 +863,8 @@ class SolelySelect
             setFormDefault(this, this.normalizeValue(this.$data.defaultValue));
             return;
         }
-        if (name === 'dropdown-align') {
-            // 展开状态下立即按新对齐方式重定位，无需关闭重开或等滚动/resize
+        if (name === 'dropdown-align' || name === 'dropdown-placement') {
+            // 展开状态下立即按新的对齐方式 / 展开方向重定位，无需关闭重开或等滚动/resize
             if (this.$data.isOpen) this.positionDropdown();
             return;
         }

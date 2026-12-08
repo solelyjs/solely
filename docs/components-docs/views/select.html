@@ -60,6 +60,27 @@
         </div>
     </div>
 
+    <!-- 下拉展开方向 -->
+    <div class="demo-block">
+        <h3 class="demo-block-title">下拉展开方向</h3>
+        <p class="demo-block-desc">dropdown-placement 控制面板从哪一侧展开：auto（默认）下方优先、空间不足时自动翻转；top / bottom 固定方向，该侧空间不足时面板会收缩高度并滚动，保持贴住触发器而不覆盖它，空间过小时才回退为自动翻转。auto 与 bottom 的首选方向相同，区别仅在空间不足时：auto 翻转，bottom 收缩。水平对齐仍由 dropdown-align 决定。</p>
+        <div class="demo-box">
+            <div class="demo-preview">
+                <solely-select options='[{"label":"选项一","value":"1"},{"label":"选项二","value":"2"},{"label":"选项三","value":"3"}]'></solely-select>
+                <solely-select dropdown-placement="top" options='[{"label":"选项一","value":"1"},{"label":"选项二","value":"2"},{"label":"选项三","value":"3"}]'></solely-select>
+                <solely-select dropdown-placement="bottom" options='[{"label":"选项一","value":"1"},{"label":"选项二","value":"2"},{"label":"选项三","value":"3"}]'></solely-select>
+            </div>
+            <div class="demo-code">
+                <pre><code><span class="code-comment">&lt;!-- auto（默认）：下方优先，空间不足自动翻转 --&gt;</span>
+<span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span>
+<span class="code-comment">&lt;!-- 固定向上：空间足够时不翻转，过小时回退翻转 --&gt;</span>
+<span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">dropdown-placement</span>=<span class="code-value">"top"</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span>
+<span class="code-comment">&lt;!-- 固定向下：空间足够时不翻转，过小时回退翻转 --&gt;</span>
+<span class="code-bracket">&lt;</span><span class="code-tag">solely-select</span> <span class="code-attr">dropdown-placement</span>=<span class="code-value">"bottom"</span> <span class="code-attr">options</span>=<span class="code-value">'[...]'</span><span class="code-bracket">&gt;</span><span class="code-bracket">&lt;/</span><span class="code-tag">solely-select</span><span class="code-bracket">&gt;</span></code></pre>
+            </div>
+        </div>
+    </div>
+
     <!-- 可清除 -->
     <div class="demo-block">
         <h3 class="demo-block-title">可清除</h3>
@@ -755,6 +776,13 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
                     <td>'start' | 'center' | 'end'</td>
                     <td>'center'</td>
                 </tr>
+                <tr>
+                    <td>dropdown-placement</td>
+                    <td>dropdownPlacement</td>
+                    <td>下拉层展开方向：auto 下方优先、空间不足自动翻转；top / bottom 固定方向，该侧空间不足时收缩高度（内容滚动），空间过小时回退自动翻转</td>
+                    <td>'auto' | 'top' | 'bottom'</td>
+                    <td>'auto'</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -1094,6 +1122,7 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
   <span class="code-attr">defaultValue</span>?: <span class="code-type">string</span>; <span class="code-comment">// 重置默认值</span>
   <span class="code-attr">invalidMessage</span>?: <span class="code-type">string</span>; <span class="code-comment">// 自定义校验提示</span>
   <span class="code-attr">dropdownAlign</span>?: <span class="code-type">'start' | 'center' | 'end'</span>; <span class="code-comment">// 下拉水平对齐（默认 center）</span>
+  <span class="code-attr">dropdownPlacement</span>?: <span class="code-type">'auto' | 'top' | 'bottom'</span>; <span class="code-comment">// 下拉展开方向（默认 auto，固定方向空间不足时收缩）</span>
 }</code></pre>
         </div>
         <p class="api-block-desc" style="margin-top: 12px;">

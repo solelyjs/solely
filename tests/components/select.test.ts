@@ -1152,3 +1152,187 @@ describe('solely-select 下拉水平对齐', () => {
         expect(dropdown.style.left).toBe('150px');
     });
 });
+
+describe('solely-select 下拉展开方向', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    /**
+     * jsdom 无布局能力：锚点给固定 100×32 的矩形，视口高 768；
+     * 面板默认高度为 0，需要验证高度收缩时用 stubDropdownHeight 模拟布局高度。
+     */
+    function stubAnchorRect(el: any, top = 100) {
+        el.getBoundingClientRect = () => ({
+            x: 100,
+            y: top,
+            left: 100,
+            right: 200,
+            top,
+            bottom: top + 32,
+            width: 100,
+            height: 32,
+            toJSON: () => ({}),
+        });
+    }
+
+    /** 模拟面板布局高度：有 max-height 时按上限收缩（jsdom 不计算布局） */
+    function stubDropdownHeight(dropdown: HTMLElement, natural: number) {
+        Object.defineProperty(dropdown, 'offsetHeight', {
+            configurable: true,
+            get: () => {
+                const cap = Number.parseFloat(dropdown.style.maxHeight);
+                return Number.isFinite(cap) ? Math.min(natural, cap) : natural;
+            },
+        });
+    }
+
+    it('默认 auto：下方优先，空间不足时翻转到上方', async () => {
+        const el = createSelect();
+        stubAnchorRect(el, 740);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        // 下方剩余空间不足，翻转到上方：740 - 4
+        expect(dropdown.style.top).toBe('736px');
+        expect(dropdown.style.maxHeight).toBe('');
+        expect(dropdown.classList.contains('select__dropdown--top')).toBe(true);
+        // 实际方向回写 $data，保证重渲染（含收起动画）与定位结果一致
+        expect(el.$data.dropdownSide).toBe('top');
+    });
+
+    it('dropdown-placement="top"：空间充足时固定向上，不翻转', async () => {
+        const el = createSelect({ 'dropdown-placement': 'top' });
+        stubAnchorRect(el, 100);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        expect(dropdown.style.top).toBe('96px');
+        expect(dropdown.classList.contains('select__dropdown--top')).toBe(true);
+    });
+
+    it('dropdown-placement="bottom"：空间充足时固定向下，不翻转', async () => {
+        const el = createSelect({ 'dropdown-placement': 'bottom' });
+        stubAnchorRect(el, 600);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        expect(dropdown.style.top).toBe('636px');
+        expect(dropdown.classList.contains('select__dropdown--bottom')).toBe(true);
+    });
+
+    it('固定方向空间不足时收缩高度，保持贴住触发器而不覆盖它', async () => {
+        const el = createSelect({ 'dropdown-placement': 'top' });
+        stubAnchorRect(el, 200);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        stubDropdownHeight(dropdown, 300);
+        (el as any).positionDropdown();
+
+        // 上方可用：200 - 8 - 4 = 188，面板收缩到 188 且底部紧贴触发器上方：200 - 188 - 4
+        expect(dropdown.style.maxHeight).toBe('188px');
+        expect(dropdown.style.top).toBe('8px');
+        expect(dropdown.classList.contains('select__dropdown--top')).toBe(true);
+        expect(el.$data.dropdownSide).toBe('top');
+
+        // 切到固定向下并把触发器移到下方：下方可用 768 - 532 - 8 - 4 = 224
+        stubAnchorRect(el, 500);
+        el.setAttribute('dropdown-placement', 'bottom');
+        expect(dropdown.style.maxHeight).toBe('224px');
+        expect(dropdown.style.top).toBe('536px');
+    });
+
+    it('dropdown-placement 与 dropdown-align 组合成对应方位', async () => {
+        const el = createSelect({ 'dropdown-placement': 'top', 'dropdown-align': 'start' });
+        stubAnchorRect(el, 100);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        // topLeft：贴触发器左缘向上
+        expect(dropdown.style.top).toBe('96px');
+        expect(dropdown.style.left).toBe('100px');
+
+        // topRight：贴触发器右缘（jsdom 面板宽度为 0）：200
+        el.setAttribute('dropdown-align', 'end');
+        expect(dropdown.style.left).toBe('200px');
+
+        // bottomRight：向下且贴右缘
+        el.setAttribute('dropdown-placement', 'bottom');
+        expect(dropdown.style.top).toBe('136px');
+        expect(dropdown.style.left).toBe('200px');
+
+        // bottomLeft：改回 start 对齐
+        el.setAttribute('dropdown-align', 'start');
+        expect(dropdown.style.left).toBe('100px');
+    });
+
+    it('收起动画沿用实际展开方向', async () => {
+        const el = createSelect();
+        stubAnchorRect(el, 740);
+        await tick();
+        await open(el);
+
+        // 下方空间不足，实际向上展开
+        expect(el.$data.dropdownSide).toBe('top');
+
+        el.closeDropdown();
+        await tick();
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        expect(dropdown.classList.contains('select__dropdown--top')).toBe(true);
+        expect(dropdown.classList.contains('select__dropdown--closing')).toBe(true);
+        expect(dropdown.classList.contains('select__dropdown--bottom')).toBe(false);
+    });
+
+    it('固定方向空间过小时回退自动翻转', async () => {
+        const el = createSelect({ 'dropdown-placement': 'top' });
+        stubAnchorRect(el, 40);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        stubDropdownHeight(dropdown, 300);
+        (el as any).positionDropdown();
+
+        // 上方可用 28 < 64，放弃固定方向，翻转到触发器下方：40 + 32 + 4
+        expect(dropdown.style.maxHeight).toBe('');
+        expect(dropdown.style.top).toBe('76px');
+        expect(dropdown.classList.contains('select__dropdown--bottom')).toBe(true);
+    });
+
+    it('非法值回落 auto，展开时修改属性立即重定位', async () => {
+        const el = createSelect({ 'dropdown-placement': 'left' });
+        stubAnchorRect(el, 600);
+        await tick();
+        await open(el);
+
+        const dropdown = el.shadowRoot.querySelector('.select__dropdown') as HTMLElement;
+        stubDropdownHeight(dropdown, 300);
+        (el as any).positionDropdown();
+
+        // 'left' 非法 → 回落 auto：下方放不下 300 高的面板，翻转到上方：600 - 300 - 4
+        expect(dropdown.style.top).toBe('296px');
+        expect(dropdown.style.maxHeight).toBe('');
+
+        // 固定向下：收缩到下方可用空间 124，贴住触发器
+        el.setAttribute('dropdown-placement', 'bottom');
+        expect(dropdown.style.maxHeight).toBe('124px');
+        expect(dropdown.style.top).toBe('636px');
+
+        // 固定向上：空间充足，恢复完整高度
+        el.setAttribute('dropdown-placement', 'top');
+        expect(dropdown.style.maxHeight).toBe('');
+        expect(dropdown.style.top).toBe('296px');
+
+        // 改回非法值仍立即按 auto 重定位
+        el.setAttribute('dropdown-placement', 'left');
+        expect(dropdown.style.top).toBe('296px');
+        expect(dropdown.style.maxHeight).toBe('');
+    });
+});

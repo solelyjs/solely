@@ -16,6 +16,17 @@ export type SelectSize = 'small' | 'medium' | 'large';
 export type SelectDropdownAlign = 'start' | 'center' | 'end';
 
 /**
+ * 下拉层的展开方向：
+ * - auto（默认）：下方优先，空间不足时自动翻转到上方；
+ * - top：固定向上；
+ * - bottom：固定向下。
+ *
+ * 固定方向时优先保持该侧：所选侧空间不足时收缩面板高度（内容滚动），
+ * 空间过小时才回退为自动翻转。水平对齐仍由 `SelectDropdownAlign` 决定，二者组合成 topLeft/topRight 等方位。
+ */
+export type SelectDropdownPlacement = 'auto' | 'top' | 'bottom';
+
+/**
  * Select 的值
  * 单选为字符串，多选为字符串数组
  */
@@ -91,6 +102,12 @@ export interface SelectProps {
      * flip 到上方时保持同一对齐方式（左对齐翻到上方仍是左对齐）。
      */
     dropdownAlign?: SelectDropdownAlign;
+    /**
+     * 下拉层展开方向：auto（默认，按空间自动翻转）/ top（固定向上）/ bottom（固定向下）。
+     * 固定方向时优先保持该侧；空间不足则收缩面板高度（内容滚动），空间过小才回退为自动翻转。
+     * 水平对齐仍由 `dropdownAlign` 决定。
+     */
+    dropdownPlacement?: SelectDropdownPlacement;
 }
 
 /**
