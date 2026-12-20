@@ -739,3 +739,73 @@ describe('tree default-expand-all', () => {
         expect(titles()).toContain('子节点2');
     });
 });
+
+describe('tree 懒加载状态清理', () => {
+    it('替换 treeData 会清空加载标记，旧的 pending 结果不会污染新数据', async () => {
+        const el = createTree([{ key: 'lazy', title: 'Lazy' }]);
+        await tick();
+
+        let resolveOld!: (nodes: TreeNode[]) => void;
+        el.loadData = vi.fn(
+            () =>
+                new Promise<TreeNode[]>(resolve => {
+                    resolveOld = resolve;
+                }),
+        );
+        await tick();
+
+        (el.shadowRoot.querySelector('.tree__switcher') as HTMLElement).click();
+        await tick();
+        expect(el.loadData).toHaveBeenCalledTimes(1);
+
+        // 数据整体替换：旧的 pending 请求应失效，新数据可重新触发 loadData
+        const newLoad = vi.fn(async () => [{ key: 'lazy-1', title: 'New Child' }]);
+        el.loadData = newLoad;
+        el.treeData = [{ key: 'lazy', title: 'Lazy New' }];
+        await tick();
+
+        resolveOld([{ key: 'old-child', title: 'Old Child' }]);
+        await tick();
+        const titles = () => [...el.shadowRoot.querySelectorAll('.tree__title')].map((t: any) => t.textContent?.trim());
+        expect(titles()).not.toContain('Old Child');
+        expect(newLoad).not.toHaveBeenCalled();
+
+        // 再次展开新节点应重新触发懒加载
+        (el.shadowRoot.querySelector('.tree__switcher') as HTMLElement).click();
+        await tick();
+        await tick();
+        expect(newLoad).toHaveBeenCalledTimes(1);
+        expect(titles()).toContain('New Child');
+    });
+
+    it('collapseAll 会作废进行中的节点懒加载，完成后不再自动展开或派发 expand', async () => {
+        const el = createTree([{ key: 'lazy', title: 'Lazy' }]);
+        await tick();
+
+        let resolveLoad!: (nodes: TreeNode[]) => void;
+        el.loadData = vi.fn(
+            () =>
+                new Promise<TreeNode[]>(resolve => {
+                    resolveLoad = resolve;
+                }),
+        );
+        await tick();
+
+        const onExpand = vi.fn();
+        el.addEventListener('expand', onExpand);
+        (el.shadowRoot.querySelector('.tree__switcher') as HTMLElement).click();
+        await tick();
+
+        el.collapseAll();
+        await tick();
+        onExpand.mockClear();
+
+        resolveLoad([{ key: 'lazy-1', title: 'Loaded' }]);
+        await tick();
+        await tick();
+
+        expect(onExpand).not.toHaveBeenCalled();
+        const titles = [...el.shadowRoot.querySelectorAll('.tree__title')].map((t: any) => t.textContent?.trim());
+        expect(titles).not.toContain('Loaded');
+    });
+});

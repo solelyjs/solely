@@ -335,6 +335,22 @@ describe('主题派生色', () => {
 
         expect(theme.getTheme()).toEqual({ theme: 'dark', colors: { primary: '#1890ff' } });
     });
+
+    it('二次 setTheme colors 变小时清理上次残留的内联 token', async () => {
+        const theme = await importTheme();
+        const style = document.documentElement.style;
+
+        theme.setTheme({ theme: 'light', colors: { primary: '#1890ff', success: '#00ff00' } });
+        expect(style.getPropertyValue('--solely-success')).toBe('#00ff00');
+        expect(style.getPropertyValue('--solely-success-light')).not.toBe('');
+
+        theme.setTheme({ theme: 'light', colors: { primary: '#1890ff' } });
+        expect(style.getPropertyValue('--solely-primary')).toBe('#1890ff');
+        expect(style.getPropertyValue('--solely-success')).toBe('');
+        expect(style.getPropertyValue('--solely-success-hover')).toBe('');
+        expect(style.getPropertyValue('--solely-success-active')).toBe('');
+        expect(style.getPropertyValue('--solely-success-light')).toBe('');
+    });
 });
 
 describe('主题持久化', () => {

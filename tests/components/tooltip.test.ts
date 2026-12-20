@@ -113,6 +113,34 @@ describe('Tooltip command component', () => {
         expect(target.hasAttribute('aria-describedby')).toBe(false);
         expect(root.querySelector(`#${describedBy}`)).toBeNull();
     });
+
+    it('所有隐藏路径都会触发 onVisibleChange(false)：showOnce 超时 / destroy / singleton 驱逐', async () => {
+        const t1 = document.createElement('button');
+        document.body.appendChild(t1);
+        const c1: boolean[] = [];
+        Tooltip.showOnce(t1, { content: '自动隐藏', duration: 15, onVisibleChange: v => c1.push(v) });
+        expect(c1).toEqual([true]);
+        await new Promise(r => setTimeout(r, 40));
+        expect(c1).toEqual([true, false]);
+
+        const t2 = document.createElement('button');
+        document.body.appendChild(t2);
+        const c2: boolean[] = [];
+        Tooltip.showOnce(t2, { content: '销毁', duration: 0, onVisibleChange: v => c2.push(v) });
+        Tooltip.destroy();
+        expect(c2).toEqual([true, false]);
+
+        const t3 = document.createElement('button');
+        const t4 = document.createElement('button');
+        document.body.appendChild(t3);
+        document.body.appendChild(t4);
+        const c3: boolean[] = [];
+        const c4: boolean[] = [];
+        Tooltip.showOnce(t3, { content: '被驱逐', duration: 0, onVisibleChange: v => c3.push(v) });
+        Tooltip.showOnce(t4, { content: '新气泡', duration: 0, onVisibleChange: v => c4.push(v) });
+        expect(c3).toEqual([true, false]);
+        expect(c4).toEqual([true]);
+    });
 });
 
 describe('solely-tooltip element', () => {

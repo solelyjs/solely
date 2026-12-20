@@ -19,6 +19,9 @@ let currentTheme: ThemeConfig = {
     theme: 'light',
 };
 
+/** 上一次 setTheme 写入根元素内联样式的颜色 token，用于清理已移除的键 */
+const appliedColorTokens = new Set<string>();
+
 interface Rgb {
     r: number;
     g: number;
@@ -108,11 +111,26 @@ export function setTheme(config: ThemeConfig): void {
     // 应用自定义颜色：先写派生色，再写用户显式传入的值（显式值优先）
     if (config.colors) {
         const root = document.documentElement;
-        Object.entries(deriveColorTokens(config.colors)).forEach(([key, value]) => {
-            root.style.setProperty(`--solely-${key}`, value);
-        });
+        const merged: Record<string, string> = { ...deriveColorTokens(config.colors) };
         Object.entries(config.colors).forEach(([key, value]) => {
-            root.style.setProperty(`--solely-${key}`, value ?? '');
+            merged[key] = value ?? '';
+        });
+
+        // 清理上次写入但本次已不存在的 token（colors 变小时避免旧派生色残留）
+        const nextPropertyNames = new Set(Object.keys(merged).map(key => `--solely-${key}`));
+        appliedColorTokens.forEach(property => {
+            if (!nextPropertyNames.has(property)) root.style.removeProperty(property);
+        });
+        appliedColorTokens.clear();
+
+        Object.entries(merged).forEach(([key, value]) => {
+            const property = `--solely-${key}`;
+            if (value) {
+                root.style.setProperty(property, value);
+                appliedColorTokens.add(property);
+            } else {
+                root.style.removeProperty(property);
+            }
         });
     }
 }

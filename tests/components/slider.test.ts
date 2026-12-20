@@ -269,4 +269,23 @@ describe('solely-slider 默认值', () => {
         expect(el.step).toBe(1);
         expect(el.value).toBe(0);
     });
+
+    it('range 双柄同值时点击轨道可拖动结束滑块并派发 input', async () => {
+        const el = createSlider({ range: '' });
+        await tick();
+        expect(el.value).toEqual([0, 0]);
+        mockRailRect(el, 200);
+
+        const onInput = vi.fn();
+        el.addEventListener('input', onInput);
+
+        rail(el).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, clientX: 100 }));
+        await tick();
+
+        expect(onInput).toHaveBeenCalledTimes(1);
+        expect(el.value).toEqual([0, 50]);
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        await tick();
+        expect(el.value).toEqual([0, 50]);
+    });
 });

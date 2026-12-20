@@ -370,7 +370,7 @@ registerIcons({
                 </tr>
                 <tr>
                     <td>loadIconSprite</td>
-                    <td>手动加载 SVG Sprite 文件</td>
+                    <td>手动加载 SVG Sprite 文件；加载失败（网络错误 / 非 2xx / 无有效 symbol）时 Promise reject，失败后可重试</td>
                     <td>(path: string) => Promise&lt;void&gt;</td>
                 </tr>
             </tbody>

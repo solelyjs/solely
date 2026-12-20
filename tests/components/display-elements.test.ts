@@ -115,6 +115,17 @@ describe('solely-divider', () => {
         expect(textDivider.shadowRoot!.querySelector('.divider__content')).not.toBeNull();
         expect(elementDivider.shadowRoot!.querySelector('.divider__content')).not.toBeNull();
     });
+
+    it('动态追加插槽内容后会重新渲染 content 区域', async () => {
+        const el = document.createElement('solely-divider') as any;
+        document.body.appendChild(el);
+        await tick();
+        expect(el.shadowRoot.querySelector('.divider__content')).toBeNull();
+
+        el.appendChild(document.createTextNode('动态内容'));
+        await tick();
+        expect(el.shadowRoot.querySelector('.divider__content')).not.toBeNull();
+    });
 });
 
 describe('solely-backtop', () => {

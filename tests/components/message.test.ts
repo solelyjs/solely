@@ -159,6 +159,14 @@ describe('Message command component', () => {
         expect(document.querySelectorAll('.solely-message').length).toBe(5);
     });
 
+    it('同帧突发打开超过 maxCount 的多条消息后仍收敛到 maxCount', async () => {
+        for (let i = 0; i < 7; i++) {
+            Message.info(`突发 ${i}`, 5000);
+        }
+        await waitClose();
+        expect(document.querySelectorAll('.solely-message').length).toBe(5);
+    });
+
     it('update() 应能更新消息文本内容', () => {
         const inst = Message.info('原始文本');
         const msg = document.querySelector('.solely-message')!;

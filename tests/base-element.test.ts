@@ -223,6 +223,48 @@ class TestSharedDataEl extends BaseElement<{ n: number }> {
     }
 }
 
+@CustomElement({
+    tagName: 'test-attr-default-fallback',
+    template: '<div></div>',
+    shadowDOM: { use: true, mode: 'open' },
+    props: [
+        { name: 'count', type: 'number', default: 5 },
+        { name: 'config', type: 'object', default: { a: 1 } },
+    ],
+})
+class TestAttrDefaultFallbackEl extends BaseElement<{ count: number; config: Record<string, unknown> }> {}
+
+describe('非法 attribute 保留旧值而非回落到默认值', () => {
+    it('number 与 object 属性解析失败时保留当前值，移除属性才回落默认值', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const el = document.createElement('test-attr-default-fallback') as TestAttrDefaultFallbackEl;
+        document.body.appendChild(el);
+        await new Promise(r => setTimeout(r, 0));
+
+        expect(el.$data.count).toBe(5);
+        expect(el.$data.config).toEqual({ a: 1 });
+
+        el.setAttribute('count', '20');
+        el.setAttribute('config', '{"a":2}');
+        expect(el.$data.count).toBe(20);
+        expect(el.$data.config).toEqual({ a: 2 });
+
+        el.setAttribute('count', 'abc');
+        el.setAttribute('config', 'invalid json');
+        expect(el.$data.count).toBe(20);
+        expect(el.$data.config).toEqual({ a: 2 });
+
+        el.removeAttribute('count');
+        el.removeAttribute('config');
+        expect(el.$data.count).toBe(5);
+        expect(el.$data.config).toEqual({ a: 1 });
+
+        warnSpy.mockRestore();
+        errorSpy.mockRestore();
+    });
+});
+
 describe('base/BaseElement regression tests', () => {
     it('should reflect array prop to attribute when replaced', () => {
         const element = document.createElement('test-reflect-array') as TestReflectArrayEl;

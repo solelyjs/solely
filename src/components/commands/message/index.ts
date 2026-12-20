@@ -315,13 +315,13 @@ function open(options: MessageOptions): MessageInstance {
     const placement = normalizePlacement(options.placement || globalConfig.placement);
     const container = getContainer(placement);
 
-    // 只检查对应位置的消息数量
-    const messagesAtPlacement = messageList.filter(m => m.placement === placement);
-    if (messagesAtPlacement.length >= globalConfig.maxCount) {
-        const oldestMessage = messagesAtPlacement[0];
-        if (oldestMessage) {
-            closeMessage(oldestMessage.id);
-        }
+    // 只检查对应位置的消息数量；关闭动画中的消息不再占位，
+    // 否则批量打开时新消息会重复淘汰同一条正在关闭的消息，最终超出 maxCount。
+    const activeAtPlacement = messageList.filter(m => m.placement === placement && !closingTasks.has(m.id));
+    while (activeAtPlacement.length >= globalConfig.maxCount) {
+        const oldestMessage = activeAtPlacement.shift();
+        if (!oldestMessage) break;
+        closeMessage(oldestMessage.id);
     }
 
     const element = createMessageElement(options, id);

@@ -422,6 +422,22 @@ function open(options: ModalOptions): ModalInstance {
                         const shouldClone = newOptions.cloneElement ?? false;
                         titleEl.appendChild(shouldClone ? newOptions.title.cloneNode(true) : newOptions.title);
                     }
+
+                    // 标题有无变化会影响可访问名称来源：有标题用 aria-labelledby，无标题回退 aria-label
+                    const modalEl = wrap.querySelector('.solely-modal') as HTMLElement | null;
+                    if (modalEl) {
+                        const hasTitleNow =
+                            typeof newOptions.title === 'string'
+                                ? (newOptions.title || '').trim() !== ''
+                                : newOptions.title instanceof HTMLElement;
+                        if (hasTitleNow) {
+                            modalEl.setAttribute('aria-labelledby', titleEl.id);
+                            modalEl.removeAttribute('aria-label');
+                        } else {
+                            modalEl.removeAttribute('aria-labelledby');
+                            modalEl.setAttribute('aria-label', '对话框');
+                        }
+                    }
                 }
             }
 

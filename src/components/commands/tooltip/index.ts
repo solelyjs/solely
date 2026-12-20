@@ -53,6 +53,8 @@ interface TooltipInfo {
     stopObserve: () => void;
     /** 被外部（singleton 驱逐 / hideAll / destroy）释放时复位 bind 实例状态 */
     reset?: () => void;
+    /** 显隐变化回调：统一在销毁浮层时通知 false，保证所有隐藏路径都触发 */
+    onVisibleChange?: (visible: boolean) => void;
 }
 
 const tooltipList: TooltipInfo[] = [];
@@ -134,6 +136,8 @@ function disposeTooltip(info: TooltipInfo): void {
     info.cleanupTheme();
     // 外部释放：同步复位所属 bind 实例，否则其 visible 永久为 true、无法再次显示
     info.reset?.();
+    // 兜底统一通知隐藏：showOnce 自动隐藏 / hide() / destroy() / singleton 驱逐 / 锚点丢失
+    info.onVisibleChange?.(false);
 }
 
 async function hideTooltipById(id: number, callback?: () => void): Promise<void> {
@@ -223,11 +227,8 @@ function showTooltip(target: HTMLElement, options: TooltipOptions, reset?: () =>
         autoFocus: false,
         returnFocus: false,
         onEscape: () => {
-            // bind 实例由 dispose 的 reset 回调复位；直接 API 调用则在此通知
-            const hasBindReset = !!tooltipList.find(item => item.id === id)?.reset;
-            void hideTooltipById(id, () => {
-                if (!hasBindReset) options.onVisibleChange?.(false);
-            });
+            // disposeTooltip 会复位 bind 状态并统一通知 onVisibleChange(false)
+            void hideTooltipById(id);
         },
     });
     overlay.activate();
@@ -244,6 +245,7 @@ function showTooltip(target: HTMLElement, options: TooltipOptions, reset?: () =>
         overlay,
         stopObserve: () => undefined,
         reset,
+        onVisibleChange: options.onVisibleChange,
     };
 
     applyDescribedBy(info);
@@ -285,22 +287,22 @@ function bind(target: HTMLElement, options: TooltipOptions): TooltipInstance {
     const hide = () => {
         if (!visible || currentTooltipId === null) return;
         const id = currentTooltipId;
-        // 先复位状态：disposeTooltip 的 reset 回调会据此跳过重复通知
+        // 先复位状态：disposeTooltip 的 reset 回调会据此跳过重复复位
         visible = false;
         currentTooltipId = null;
+        // disposeTooltip 统一触发 onVisibleChange(false)
         void hideTooltipById(id);
-        options.onVisibleChange?.(false);
     };
 
     const show = () => {
         if (visible) return;
         visible = true;
-        // 外部释放（singleton 驱逐 / hideAll / destroy）时由基座回调复位本实例
+        // 外部释放（singleton 驱逐 / hideAll / destroy）时由基座回调复位本实例，
+        // onVisibleChange(false) 由 disposeTooltip 统一通知，避免重复。
         const reset = () => {
             if (!visible) return;
             visible = false;
             currentTooltipId = null;
-            options.onVisibleChange?.(false);
         };
         currentTooltipId = showTooltip(target, options, reset);
     };
@@ -349,7 +351,11 @@ function bind(target: HTMLElement, options: TooltipOptions): TooltipInstance {
     }
 
     if (visible) {
-        currentTooltipId = showTooltip(target, options, () => hide());
+        currentTooltipId = showTooltip(target, options, () => {
+            if (!visible) return;
+            visible = false;
+            currentTooltipId = null;
+        });
     }
 
     const instance: TooltipInstance = { show, hide, destroy };

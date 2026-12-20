@@ -19,6 +19,7 @@ import {
 } from '../../../shared/form-associated';
 import { normalizeSize, type SizeInput } from '../../../shared/size';
 import { oneOf } from '../../../shared/enum';
+import { parseBooleanAttribute } from '../../../shared/boolean';
 import type { SwitchProps, SwitchRefs, SwitchSize, SwitchType } from './types';
 import styles from './style.css?inline';
 import template from './index.html?solely';
@@ -86,7 +87,12 @@ class SolelySwitch extends BaseElement<SwitchProps, SwitchRefs> {
                     : null,
             missingMessage: () => FORM_VALIDATION_MESSAGES.valueMissingCheckbox,
             invalidMessage: () => this.$data.invalidMessage || '',
-            readDefault: () => (this.$data.defaultChecked ? true : undefined),
+            // 初始 HTML 属性在 attribute 回放前就能读到：仅看 $data.defaultChecked 会漏掉解析阶段
+            readDefault: () => {
+                const attr = this.getAttribute('default-checked');
+                if (attr !== null) return parseBooleanAttribute(attr);
+                return this.$data.defaultChecked ? true : undefined;
+            },
             changeDetail: (value, previousValue, source) => ({
                 name: this.$data.name || this.getAttribute('name') || '',
                 value: this.$data.value,

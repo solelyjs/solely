@@ -779,3 +779,35 @@ describe('solely-button 原生提交/重置语义', () => {
         expect(el.shadowRoot.querySelector('button').getAttribute('type')).toBe('button');
     });
 });
+
+describe('HTML 解析阶段 default-checked 重置目标', () => {
+    it('checkbox / radio / switch 的初始 default-checked 属性作为 form reset 目标', async () => {
+        // 模拟升级 / 初始 HTML 属性场景：克隆会连同属性一起复制而不触发属性回调，
+        // 新实例连接时 created() 早于 attribute 回放，readDefault 必须直接读取 DOM attribute。
+        const createWithInitialAttr = (tag: string) => {
+            const source = document.createElement(tag) as any;
+            source.setAttribute('default-checked', '');
+            const el = source.cloneNode(true) as any;
+            document.body.appendChild(el);
+            return el;
+        };
+        const checkbox = createWithInitialAttr('solely-checkbox');
+        const radio = createWithInitialAttr('solely-radio');
+        const toggle = createWithInitialAttr('solely-switch');
+        await tick();
+
+        // 初始未选中；重置应回到 default-checked 指定的 true
+        expect(checkbox.checked).toBe(false);
+        expect(radio.checked).toBe(false);
+        expect(toggle.checked).toBe(false);
+
+        checkbox.formResetCallback();
+        radio.formResetCallback();
+        toggle.formResetCallback();
+        await tick();
+
+        expect(checkbox.checked).toBe(true);
+        expect(radio.checked).toBe(true);
+        expect(toggle.checked).toBe(true);
+    });
+});

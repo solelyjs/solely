@@ -670,4 +670,23 @@ describe('Shadow DOM 焦点（回归）', () => {
         handle.dispose();
         expect(document.activeElement).toBe(trigger);
     });
+
+    it('浮层内只有 shadow DOM 可聚焦元素时，Tab 陷阱与初始聚焦仍能进入', () => {
+        const container = mountContainer(null);
+        const host = document.createElement('test-focus-shadow-host') as HTMLElement;
+        container.appendChild(host);
+        const input = host.shadowRoot!.querySelector('input') as HTMLInputElement;
+
+        const handle = makeHandle({ kind: 'modal', container, trapFocus: true, onEscape: vi.fn() });
+        handle.activate();
+
+        // 初始聚焦穿透 shadow，落在内部 input，而不是兜底聚焦容器
+        expect(host.shadowRoot!.activeElement).toBe(input);
+        expect(document.activeElement).toBe(host);
+
+        // Tab 在唯一（shadow 内）可聚焦元素上：应循环回自身，而不是 preventDefault 后卡在容器
+        const event = pressKey('Tab');
+        expect(event.defaultPrevented).toBe(true);
+        expect(host.shadowRoot!.activeElement).toBe(input);
+    });
 });

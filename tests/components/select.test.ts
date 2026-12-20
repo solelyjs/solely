@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // 引入组件即自动注册自定义元素 <solely-select>
@@ -1003,6 +1005,49 @@ describe('solely-select 开箱即用：声明式选项与字符串图标', () =>
         const icon = el.shadowRoot.querySelector('.select__value-content .select__option-icon') as HTMLElement;
         expect(icon.classList.contains('1-bad')).toBe(true);
         expect(icon.getAttribute('part')).toBe('option-icon icon-gear');
+    });
+});
+
+describe('solely-select 声明式选项 label 回显', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('有子节点时下拉与回显均展示富内容，无可见内容时用 label 补全文案', async () => {
+        const el = document.createElement('solely-select') as any;
+        el.setAttribute('value', 'admin');
+        el.innerHTML = `
+            <solely-select-option value="admin" label="管理员"><span class="rich">专属文本</span></solely-select-option>
+            <solely-select-option value="guest" label="访客"></solely-select-option>
+        `;
+        document.body.appendChild(el);
+        await tick(80);
+
+        const adminOption = el.querySelector('[value="admin"]') as HTMLElement;
+        const guestOption = el.querySelector('[value="guest"]') as HTMLElement;
+        // 有内容：不被 label 覆盖，也不添加兜底文案属性
+        expect(adminOption.hasAttribute('data-fallback-label')).toBe(false);
+        // 无可见内容：用 label 补全下拉文案
+        expect(guestOption.getAttribute('data-fallback-label')).toBe('访客');
+        expect(el.$data.selectedLabel).toBe('管理员');
+
+        const content = el.shadowRoot.querySelector('.select__value-content') as HTMLElement;
+        expect(content.textContent).toBe('专属文本');
+        expect(content.querySelector('.rich')).not.toBeNull();
+
+        el.value = 'guest';
+        await tick();
+        expect(el.shadowRoot.querySelector('.select__value-content')!.textContent).toBe('访客');
+    });
+
+    it('空内容插槽选项通过 ::before 展示 data-fallback-label', () => {
+        const css = readFileSync(resolve(process.cwd(), 'src/components/elements/select/style.css'), 'utf-8').replace(
+            /\s+/g,
+            ' ',
+        );
+        expect(css).toContain(
+            '.select__slot-options ::slotted([data-fallback-label])::before { content: attr(data-fallback-label); }',
+        );
     });
 });
 

@@ -22,6 +22,7 @@ import {
     syncValidity,
 } from '../../../shared/form-associated';
 import { oneOf } from '../../../shared/enum';
+import { parseBooleanAttribute } from '../../../shared/boolean';
 import type { RadioProps, RadioType } from './types';
 import styles from './style.css?inline';
 import template from './index.html?solely';
@@ -84,7 +85,12 @@ class SolelyRadio extends BaseElement<RadioProps> {
                 const control = this.getControlElement();
                 return control ? [control] : null;
             },
-            readDefault: () => (this.$data.defaultChecked ? true : undefined),
+            // 初始 HTML 属性在 attribute 回放前就能读到：仅看 $data.defaultChecked 会漏掉解析阶段
+            readDefault: () => {
+                const attr = this.getAttribute('default-checked');
+                if (attr !== null) return parseBooleanAttribute(attr);
+                return this.$data.defaultChecked ? true : undefined;
+            },
             changeDetail: (value, previousValue, source) => ({
                 name: this.resolveFieldName(),
                 value: this.$data.value,

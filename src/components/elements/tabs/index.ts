@@ -141,10 +141,12 @@ class SolelyTabs extends BaseElement<TabsProps & { visitedKeys: string[] }> {
         this.$data.visitedKeys = activeKey && !visited.includes(activeKey) ? [...visited, activeKey] : visited;
         this.refresh();
 
-        // 如果没有设置 activeKey，默认选中第一个
+        // 如果没有设置 activeKey，默认选中第一个可用项（跳过禁用项）
         const parsedItems = this.getParsedItems();
         if (!this.$data.activeKey && Array.isArray(parsedItems) && parsedItems.length > 0) {
-            const firstItem = parsedItems[0];
+            const firstItem =
+                parsedItems.find((item: TabItem) => item && item.key && !item.disabled) ??
+                parsedItems.find((item: TabItem) => item && item.key);
             if (firstItem && firstItem.key) {
                 this.$data.activeKey = firstItem.key;
                 this.markVisited(firstItem.key);
@@ -266,6 +268,7 @@ class SolelyTabs extends BaseElement<TabsProps & { visitedKeys: string[] }> {
      */
     handleClose(item: TabItem, event: Event): void {
         event.stopPropagation();
+        if (item.disabled) return;
 
         // 从列表中移除该标签
         const parsedItems = this.getParsedItems();

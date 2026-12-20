@@ -15,7 +15,13 @@ import '../../src/components/elements/badge';
 import '../../src/components/elements/slider';
 import '../../src/components/elements/icon';
 import '../../src/components/elements/fab';
-import { registerIcon } from '../../src/components/elements/icon';
+import {
+    registerIcon,
+    loadIconSprite,
+    isSpriteLoading,
+    waitForSpriteLoad,
+    hasIcon,
+} from '../../src/components/elements/icon';
 
 const tick = () => new Promise<void>(r => setTimeout(r, 20));
 
@@ -51,6 +57,191 @@ describe('progress.format', () => {
         const el = mount('solely-progress', { percent: '42' });
         await tick();
         expect(el.shadowRoot.querySelector('.progress__text').textContent).toBe('42%');
+    });
+});
+
+describe('icon sprite 加载状态机', () => {
+    it('不同 sprite 路径均可加载，不会被首个加载任务早退忽略', async () => {
+        const makeResponse = (svg: string) => ({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            text: async () => svg,
+        });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(
+                makeResponse('<svg><symbol id="audit-a" viewBox="0 0 24 24"><path d="M1 1"/></symbol></svg>'),
+            )
+            .mockResolvedValueOnce(
+                makeResponse('<svg><symbol id="audit-b" viewBox="0 0 20 20"><path d="M2 2"/></symbol></svg>'),
+            );
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            await loadIconSprite('/audit-a.svg');
+            expect(hasIcon('audit-a')).toBe(true);
+            expect(isSpriteLoading()).toBe(false);
+
+            await loadIconSprite('/audit-b.svg');
+            expect(hasIcon('audit-b')).toBe(true);
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('sprite 加载失败会 reject、复位加载态，组件派发 sprite-error', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: false,
+            status: 404,
+            statusText: 'Not Found',
+            text: async () => '',
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const el = mount('solely-icon', { name: 'audit-missing', sprite: '/audit-bad.svg' });
+            const onError = vi.fn();
+            const onLoaded = vi.fn();
+            el.addEventListener('sprite-error', onError);
+            el.addEventListener('sprite-loaded', onLoaded);
+            await tick();
+
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(onLoaded).not.toHaveBeenCalled();
+            expect(isSpriteLoading()).toBe(false);
+
+            await expect(loadIconSprite('/audit-bad.svg')).rejects.toThrow();
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('多 sprite 并发时单个源失败不会误伤已从其它源加载的图标', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let rejectA: (error: Error) => void = () => undefined;
+        let resolveB: (response: unknown) => void = () => undefined;
+        const fetchMock = vi.fn((path: string) => {
+            if (path === '/audit-multi-a.svg') {
+                return new Promise((_, reject) => {
+                    rejectA = reject;
+                });
+            }
+            if (path === '/audit-multi-b.svg') {
+                return new Promise(resolve => {
+                    resolveB = resolve;
+                });
+            }
+            return Promise.reject(new Error(`unexpected sprite path: ${path}`));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const loadA = loadIconSprite('/audit-multi-a.svg');
+            const loadB = loadIconSprite('/audit-multi-b.svg');
+            const outcomeA = loadA.then(
+                () => undefined,
+                (error: Error) => error,
+            );
+            const outcomeB = loadB.then(
+                () => undefined,
+                (error: Error) => error,
+            );
+            // fetch 异步启动：先让出微任务，等待两个 fetch 真正被调用
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+
+            // 组件未指定 sprite 属性：等待全局在途任务
+            const el = mount('solely-icon', { name: 'audit-multi-b' });
+            const onLoaded = vi.fn();
+            const onError = vi.fn();
+            el.addEventListener('sprite-loaded', onLoaded);
+            el.addEventListener('sprite-error', onError);
+
+            resolveB({
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                text: async () => '<svg><symbol id="audit-multi-b" viewBox="0 0 16 16"><path d="M0 0"/></symbol></svg>',
+            });
+            rejectA(new Error('source a down'));
+            await new Promise(r => setTimeout(r, 60));
+
+            expect(await outcomeA).toBeInstanceOf(Error);
+            expect(await outcomeB).toBeUndefined();
+            expect(onError).not.toHaveBeenCalled();
+            expect(onLoaded).toHaveBeenCalledTimes(1);
+            expect(hasIcon('audit-multi-b')).toBe(true);
+            expect(el.shadowRoot.querySelector('svg')?.children.length).toBeGreaterThan(0);
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('waitForSpriteLoad(path) 只等待指定路径，不被其它失败源影响', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let resolveB: (response: unknown) => void = () => undefined;
+        const fetchMock = vi.fn((path: string) => {
+            if (path === '/audit-wait-a.svg') return Promise.reject(new Error('a down'));
+            if (path === '/audit-wait-b.svg') {
+                return new Promise(resolve => {
+                    resolveB = resolve;
+                });
+            }
+            return Promise.reject(new Error(`unexpected sprite path: ${path}`));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const loadA = loadIconSprite('/audit-wait-a.svg').catch(() => undefined);
+            const loadB = loadIconSprite('/audit-wait-b.svg');
+            await Promise.resolve();
+            await Promise.resolve();
+            const waitB = waitForSpriteLoad('/audit-wait-b.svg');
+
+            resolveB({
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                text: async () => '<svg><symbol id="audit-wait-b" viewBox="0 0 16 16"><path d="M3 3"/></symbol></svg>',
+            });
+            await expect(waitB).resolves.toBeUndefined();
+            await loadB;
+            expect(hasIcon('audit-wait-b')).toBe(true);
+
+            // 已完成路径再次等待立即 resolve
+            await expect(waitForSpriteLoad('/audit-wait-b.svg')).resolves.toBeUndefined();
+            await loadA;
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('fetch 同步抛错不会把已 rejected 的 promise 留在加载表中', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const fetchMock = vi.fn(() => {
+            throw new Error('sync boom');
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            await expect(loadIconSprite('/audit-sync-throw.svg')).rejects.toThrow('sync boom');
+            expect(isSpriteLoading()).toBe(false);
+            expect(hasIcon('audit-sync-unknown')).toBe(false);
+
+            // 可正常重试，不会复用毒化的 rejected promise
+            await expect(loadIconSprite('/audit-sync-throw.svg')).rejects.toThrow('sync boom');
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
     });
 });
 

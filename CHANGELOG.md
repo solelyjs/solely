@@ -7,6 +7,30 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **popconfirm**: 关闭动画期间拦截重复确认 / 取消回调，关闭态禁用点击；动画定时器与 CSS `0.3s` 对齐；`bind` 再次点击触发元素或外部点击关闭改为触发 `onCancel`
+- **message**: `maxCount` 淘汰排除关闭动画中的消息并循环收敛，修复同帧突发打开后超出上限
+- **slider**: `range` 双柄同位（含默认 `[min, min]`）点击轨道时按位置选择手柄，修复点击无响应
+- **select**: 选中回显与下拉内容保持一致：有子节点时原样克隆富内容，无可见内容时用 `label` / `data-label` 补全文案，修复下拉空白及 `label` 覆盖富内容
+- **tabs**: 默认激活首个非禁用标签；禁用标签不可通过关闭按钮或 `Delete` 移除
+- **tree**: 替换 `treeData` 与 `collapseAll` 时清理懒加载标记并使在途请求失效，过期结果不再污染新数据
+- **coordinate-input**: `latitude` / `longitude` property 赋值同步 DMS 与输入框，移除属性归零；方向切换导致数值变化时派发 `change`
+- **checkbox / radio / switch**: 初始 `default-checked` 直接读取 DOM 属性，修复 HTML 初始化路径 form reset 目标丢失
+- **upload**: 进度 / 成功 / 失败 / 取消 / 排队等状态变化回写 `fileList` 快照，重挂载不再回退
+- **alert**: hover / focus 分开暂停倒计时，剩余时间耗尽后离开立即关闭；暂停期间修改 `auto-close` 不提前启动定时器
+- **icon**: SVG Sprite 加载检查 `response.ok` 与空 symbol，失败 reject 并复位加载状态，支持多路径与重试；修复 `fetch` 同步抛错毒化加载状态；多源并发时单个源失败不误伤已从其它源加载的图标，`waitForSpriteLoad(path)` 支持只等待指定路径
+- **modal**: `update({ title })` 同步更新 `aria-labelledby` / `aria-label`
+- **floating**: 焦点收集与初始聚焦穿透 open Shadow DOM，修复浮层内只有 shadow 输入控件时 Tab 无法进入
+- **theme**: `setTheme` 清理上次写入但本次已移除的内联颜色 token，避免 `colors` 缩小时旧派生色残留
+- **runtime**: 非法 attribute（非法数字 / JSON）保留旧值，不再回落到默认值
+- **table**: 原地修改 `sort` / `filterValues` / `selectedKeys` 及手动 `refresh()` 正确失效展示 / 受控选中缓存；仅对影响结果的字段失效，无关响应式变更不再重复筛选 / 排序
+- **timeline**: 显式 `position` / `verticalPosition` 覆盖交替模式奇偶默认样式
+- **pagination**: `current` setter 与 attribute 写入夹取页码上限，事件 detail 与显示一致
+- **button / divider / fab**: 监听 light DOM 插槽变化，动态追加内容自动重新渲染
+- **badge**: 状态点应用 `color` 自定义颜色
+- **tooltip**: 所有隐藏路径（`showOnce` 超时、`destroy`、singleton 驱逐、锚点丢失、Esc）统一触发 `onVisibleChange(false)`
+
 ## [0.9.0] - 2026-12-20
 
 ### ⚠️ Breaking

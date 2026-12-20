@@ -283,6 +283,50 @@ describe('solely-badge', () => {
         // dot 关闭后 count 仍为 3，数字徽标恢复
         expect(root.querySelector('.badge__count')!.textContent!.trim()).toBe('3');
     });
+
+    it('状态点应用 color 自定义颜色', async () => {
+        const el = await mountAndWait<any>('solely-badge', {
+            status: 'success',
+            text: '在线',
+            color: 'rgb(1, 2, 3)',
+        });
+        const dot = getShadowRoot(el).querySelector('.badge__status-dot') as HTMLElement;
+        expect(dot.style.backgroundColor).toBe('rgb(1, 2, 3)');
+        expect(el.getStatusDotStyle()).toEqual({ backgroundColor: 'rgb(1, 2, 3)' });
+    });
+});
+
+describe('按钮 / FAB 动态插槽观察', () => {
+    it('button 动态追加默认内容与图标插槽后会重新渲染', async () => {
+        const el = await mountAndWait<any>('solely-button');
+        expect(getShadowRoot(el).querySelector('.btn__content')).toBeNull();
+
+        const text = document.createTextNode('提交');
+        el.appendChild(text);
+        await tick();
+        expect(getShadowRoot(el).querySelector('.btn__content')).not.toBeNull();
+
+        const icon = document.createElement('span');
+        icon.setAttribute('slot', 'icon');
+        icon.textContent = '★';
+        el.appendChild(icon);
+        await tick();
+        const iconSlot = getShadowRoot(el).querySelector('slot[name="icon"]');
+        expect(iconSlot).not.toBeNull();
+        expect(el.querySelector('[slot="icon"]')).toBe(icon);
+    });
+
+    it('fab 动态追加图标插槽后切换为插槽渲染', async () => {
+        const el = await mountAndWait<any>('solely-fab');
+        expect(getShadowRoot(el).querySelector('slot[name="icon"]')).toBeNull();
+
+        const icon = document.createElement('span');
+        icon.setAttribute('slot', 'icon');
+        icon.textContent = '★';
+        el.appendChild(icon);
+        await tick();
+        expect(getShadowRoot(el).querySelector('slot[name="icon"]')).not.toBeNull();
+    });
 });
 
 describe('solely-card', () => {

@@ -197,6 +197,15 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
     }
 
     /**
+     * 把运行态列表回写到 fileList 字符串属性。
+     * mounted() 每次都会从 $data.fileList 重新解析，不记录进度/完成/失败/取消状态
+     * 会导致组件移动或卸载重挂后回退到旧快照（甚至重新变成上传中）。
+     */
+    #syncFileListSnapshot(): void {
+        this.$data.fileList = JSON.stringify(this.$data.parsedFileList);
+    }
+
+    /**
      * 触发文件选择
      */
     triggerUpload(): void {
@@ -300,6 +309,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         if (this.#isUnmounted || !this.#findFile(uploadFile.uid)) return;
         uploadFile.status = 'uploading';
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.#startOrQueue(uploadFile, file);
     }
 
@@ -399,6 +409,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
 
         uploadFile.status = 'uploading';
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.#startOrQueue(uploadFile, payload);
     }
 
@@ -409,6 +420,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         uploadFile.status = 'error';
         uploadFile.error = message;
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.emit('error', { file: uploadFile, message, reason });
     }
 
@@ -429,6 +441,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
             uploadFile.status = 'waiting';
             this.#queue.push({ uid: uploadFile.uid, file });
             this.$data.parsedFileList = [...this.$data.parsedFileList];
+            this.#syncFileListSnapshot();
             return;
         }
 
@@ -470,6 +483,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
     #startRequest(uploadFile: UploadFile, file: File): void {
         uploadFile.status = 'uploading';
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
 
         const customRequest = this.#getCustomRequest();
         if (customRequest) {
@@ -497,6 +511,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         uploadFile.error = message;
 
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.emit('error', {
             file: uploadFile,
             message,
@@ -680,6 +695,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
 
         uploadFile.percent = next;
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
 
         this.emit('progress', {
             file: uploadFile,
@@ -703,6 +719,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         }
 
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.emit('success', {
             file: uploadFile,
             fileList: this.$data.parsedFileList,
@@ -719,6 +736,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         uploadFile.error = message;
 
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
         this.emit('error', {
             file: uploadFile,
             message,
@@ -810,6 +828,7 @@ class SolelyUpload extends BaseElement<UploadProps & { parsedFileList: UploadFil
         file.status = 'cancelled';
         file.error = '上传已取消';
         this.$data.parsedFileList = [...this.$data.parsedFileList];
+        this.#syncFileListSnapshot();
 
         if (emitEvent && this.isConnected) {
             this.emit('cancel', {

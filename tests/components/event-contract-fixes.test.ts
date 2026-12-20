@@ -462,6 +462,20 @@ describe('pagination current 夹取', () => {
         expect(change.length).toBe(1);
         expect(change[0].detail).toEqual({ current: 2, pageSize: 50 });
     });
+
+    it('current setter 直接赋超过上限的值时夹取，事件 detail 与显示一致', async () => {
+        const el = mount('solely-pagination', { total: '100' });
+        await tick();
+
+        const change = collect(el, 'change');
+        el.current = 20; // totalPages = 10
+        await tick();
+
+        expect(el.current).toBe(10);
+        expect(change.length).toBe(1);
+        expect(change[0].detail).toEqual({ current: 10, pageSize: 10 });
+        expect(el.getEffectiveCurrent()).toBe(10);
+    });
 });
 
 describe('pagination simple 模式（R-13）', () => {

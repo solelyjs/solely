@@ -227,23 +227,23 @@ select.addEventListener(<span class="code-value">'clear'</span>, (e) => {
     <div class="demo-block">
         <h3 class="demo-block-title">声明式选项</h3>
         <p class="demo-block-desc">
-            直接使用 <code>&lt;solely-select-option&gt;</code> 子元素；标签优先取 <code>label</code> 属性，未设置时回退到元素文本内容。
+            直接使用 <code>&lt;solely-select-option&gt;</code> 子元素：下拉与选中回显均展示元素内容；没有可见内容时用 <code>label</code> 补全文案。若同时提供 <code>label</code> 与子节点，下拉与回显都展示子节点，<code>label</code> 仅作为纯文本标签兜底。
         </p>
         <div class="demo-box">
             <div class="demo-preview" style="flex-direction: column; gap: 16px; align-items: flex-start;">
                 <div style="width: 240px;">
                     <solely-select style="width: 100%;" value="user">
                         <solely-select-option value="user">用户</solely-select-option>
-                        <solely-select-option value="settings" label="设置">设置</solely-select-option>
+                        <solely-select-option value="settings" label="设置"></solely-select-option>
                         <solely-select-option value="message" disabled>消息（禁用）</solely-select-option>
                     </solely-select>
                 </div>
             </div>
             <div class="demo-code">
-                <pre><code><span class="code-comment">&lt;!-- 声明式选项：value 必填，label 可选（缺省取文本） --&gt;</span>
+                <pre><code><span class="code-comment">&lt;!-- 声明式选项：value 必填，label 可作为无可见内容时的文案兜底 --&gt;</span>
 &lt;<span class="code-tag">solely-select</span>&gt;
   &lt;<span class="code-tag">solely-select-option</span> <span class="code-attr">value</span>=<span class="code-value">"user"</span>&gt;用户&lt;/<span class="code-tag">solely-select-option</span>&gt;
-  &lt;<span class="code-tag">solely-select-option</span> <span class="code-attr">value</span>=<span class="code-value">"settings"</span> <span class="code-attr">label</span>=<span class="code-value">"设置"</span>&gt;设置&lt;/<span class="code-tag">solely-select-option</span>&gt;
+  &lt;<span class="code-tag">solely-select-option</span> <span class="code-attr">value</span>=<span class="code-value">"settings"</span> <span class="code-attr">label</span>=<span class="code-value">"设置"</span>&gt;&lt;/<span class="code-tag">solely-select-option</span>&gt;
   &lt;<span class="code-tag">solely-select-option</span> <span class="code-attr">value</span>=<span class="code-value">"message"</span> <span class="code-attr">disabled</span>&gt;消息（禁用）&lt;/<span class="code-tag">solely-select-option</span>&gt;
 &lt;/<span class="code-tag">solely-select</span>&gt;</code></pre>
             </div>
@@ -638,7 +638,7 @@ select.addEventListener(<span class="code-value">'change'</span>, event =&gt; {
 <div class="demo-section">
     <div class="demo-block">
         <h3 class="demo-block-title">键盘导航与禁用态（0.8.0）</h3>
-        <p class="demo-block-desc">键盘 <code>↑ ↓ Home End Enter Esc</code> 操作下拉；多选标签块布局；声明式 <code>&lt;solely-select-option&gt;</code> 的文本必须写在元素内容里；<code>disabled</code> 下通过 property 赋值仍生效（见下方第二个实例的初始值）。</p>
+        <p class="demo-block-desc">键盘 <code>↑ ↓ Home End Enter Esc</code> 操作下拉；多选标签块布局；声明式 <code>&lt;solely-select-option&gt;</code> 有子节点时展示子节点，无可见内容时用 <code>label</code> 补全文案；<code>disabled</code> 下通过 property 赋值仍生效（见下方第二个实例的初始值）。</p>
         <div class="demo-box">
             <div class="demo-preview" style="flex-direction: column; gap: 16px; align-items: stretch;">
                 <div><div class="demo-subtitle">多选（键盘操作 + 标签换行）</div>
@@ -1158,9 +1158,9 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
         </div>
         <p><strong>插槽选项属性：</strong></p>
         <ul style="margin: 12px 0; padding-left: 20px; color: var(--solely-text-secondary);">
-            <li><code>&lt;solely-select-option&gt;</code>：声明式选项；<code>value</code> 为值，<code>label</code> 为选中后展示文本（缺省取元素文本内容）</li>
+            <li><code>&lt;solely-select-option&gt;</code>：声明式选项；<code>value</code> 为值，<code>label</code> 为纯文本标签（无障碍 / 选中回退），无可见内容时也用于补全下拉与选中文案（缺省取元素文本内容）</li>
             <li><code>data-value</code>（兼容写法必需）：选项的值</li>
-            <li><code>data-label</code>（兼容写法可选）：选中后显示的标签，默认使用元素文本内容</li>
+            <li><code>data-label</code>（兼容写法可选）：纯文本标签，无可见内容时用于补全文案，默认使用元素文本内容</li>
             <li><code>disabled</code>（可选）：禁用该选项</li>
             <li><code>data-group</code>（可选）：标记为分组标题，不可点击/键盘选中，也不会出现在 <code>getOptions()</code> 中</li>
             <li>

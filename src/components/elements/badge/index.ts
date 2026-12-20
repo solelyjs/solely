@@ -82,6 +82,13 @@ class SolelyBadge extends BaseElement<BadgeProps> {
     }
 
     /**
+     * 状态点自定义颜色样式（状态点不是悬浮定位元素，不应用 offset 位移）
+     */
+    getStatusDotStyle(): Record<string, string> {
+        return this.$data.color ? { backgroundColor: this.$data.color } : {};
+    }
+
+    /**
      * 组件挂载后
      */
     mounted(): void {

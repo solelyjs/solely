@@ -31,6 +31,7 @@
                 part="status-dot"
                 class="badge__status-dot"
                 :class="this.getStatusDotClasses()"
+                :style="this.getStatusDotStyle()"
             ></span>
             <If test="$data.text">
                 <span part="status-text" class="badge__status-text">{{$data.text}}</span>

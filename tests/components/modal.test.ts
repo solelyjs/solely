@@ -271,6 +271,27 @@ describe('Modal command component', () => {
         expect((document.querySelector('.solely-modal') as HTMLElement).style.width).toBe('800px');
     });
 
+    it('update(title) 同步更新可访问名称：有标题用 aria-labelledby，空标题回退 aria-label', () => {
+        const instance = Modal.open({ title: '原标题', content: 'x' });
+        const modal = document.querySelector('.solely-modal') as HTMLElement;
+        const title = modal.querySelector('.solely-modal__title') as HTMLElement;
+        expect(modal.getAttribute('aria-labelledby')).toBe(title.id);
+        expect(modal.hasAttribute('aria-label')).toBe(false);
+
+        instance.update({ title: '新标题' });
+        expect(title.textContent).toBe('新标题');
+        expect(modal.getAttribute('aria-labelledby')).toBe(title.id);
+        expect(modal.hasAttribute('aria-label')).toBe(false);
+
+        instance.update({ title: '   ' });
+        expect(modal.hasAttribute('aria-labelledby')).toBe(false);
+        expect(modal.getAttribute('aria-label')).toBe('对话框');
+
+        instance.update({ title: '恢复标题' });
+        expect(modal.getAttribute('aria-labelledby')).toBe(title.id);
+        expect(modal.hasAttribute('aria-label')).toBe(false);
+    });
+
     it('should expose dialog semantics and move focus into the modal', async () => {
         const trigger = document.createElement('button');
         document.body.appendChild(trigger);

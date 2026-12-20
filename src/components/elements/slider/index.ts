@@ -457,6 +457,12 @@ class SolelySlider extends BaseElement<
         const startPercent = max === min ? 0 : ((start - min) / (max - min)) * 100;
         const endPercent = max === min ? 0 : ((end - min) / (max - min)) * 100;
 
+        // 两柄重合时等距：默认 [min, min] 下点在轨道右侧必须命中结束滑块，
+        // 否则会固定拖起始滑块并被 Math.min(bounded, end) 钳回原值，点击毫无反应。
+        if (startPercent === endPercent) {
+            return clamped >= endPercent ? 1 : 0;
+        }
+
         return Math.abs(clamped - startPercent) <= Math.abs(clamped - endPercent) ? 0 : 1;
     }
 

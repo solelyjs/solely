@@ -222,10 +222,48 @@ function tryFocus(el: HTMLElement | null | undefined): boolean {
     return !!active && (active === el || composedContains(el, active));
 }
 
+/**
+ * 收集容器内全部可 Tab 元素，穿透 open Shadow DOM。
+ *
+ * `querySelectorAll` 不会进入 shadow tree；若浮层内只放了 `<solely-input>`
+ * 这类宿主本身不可聚焦、内部输入框在 shadow 里的组件，会误判为“没有可聚焦元素”，
+ * 进而把 Tab 锁死在容器上。
+ */
 function collectTabbables(container: HTMLElement): HTMLElement[] {
     // 每次 Tab 重新计算，不缓存：浮层内容可能动态变化
-    const nodes = Array.from(container.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR));
-    return nodes.filter(isTabbable);
+    const result: HTMLElement[] = [];
+    const visit = (parent: Element | ShadowRoot) => {
+        Array.from(parent.children).forEach(child => {
+            if (child instanceof HTMLElement) {
+                if (child.matches(TABBABLE_SELECTOR) && isTabbable(child)) {
+                    result.push(child);
+                }
+                if (child.shadowRoot) visit(child.shadowRoot);
+            }
+            visit(child);
+        });
+    };
+    visit(container);
+    return result;
+}
+
+/** 深度查找第一个匹配选择器的元素（同样穿透 open Shadow DOM） */
+function queryDeepFirst(container: HTMLElement, selector: string): HTMLElement | null {
+    const visit = (parent: Element | ShadowRoot): HTMLElement | null => {
+        for (const child of Array.from(parent.children)) {
+            if (child instanceof HTMLElement) {
+                if (child.matches(selector)) return child;
+                if (child.shadowRoot) {
+                    const found = visit(child.shadowRoot);
+                    if (found) return found;
+                }
+            }
+            const found = visit(child);
+            if (found) return found;
+        }
+        return null;
+    };
+    return visit(container);
 }
 
 function resolveInitialFocus(layer: Layer): HTMLElement | null {
@@ -252,7 +290,7 @@ function focusIntoLayer(layer: Layer): void {
     const initial = resolveInitialFocus(layer);
     if (isUsableFocusTarget(initial) && tryFocus(initial)) return;
 
-    const autofocus = layer.container.querySelector<HTMLElement>('[autofocus]');
+    const autofocus = queryDeepFirst(layer.container, '[autofocus]');
     if (isTabbable(autofocus) && tryFocus(autofocus)) return;
 
     const first = collectTabbables(layer.container)[0];

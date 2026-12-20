@@ -391,6 +391,30 @@
   padding-top: var(--solely-spacing-xs);
 }
 
+/* ===== 显式位置覆盖交替模式默认值 ===== */
+/* nth-child 规则权重 (0,4,0)；这里追加 .timeline__item 达到同等权重并靠后生效 */
+.timeline--alternate .timeline__item.timeline__item--left .timeline__item-content {
+  text-align: right;
+  padding-left: 0;
+  padding-right: calc(50% + 20px);
+}
+
+.timeline--alternate .timeline__item.timeline__item--right .timeline__item-content {
+  text-align: left;
+  padding-right: 0;
+  padding-left: calc(50% + 20px);
+}
+
+.timeline--horizontal-alternate .timeline__item.timeline__item--top .timeline__item-content {
+  padding-top: 100px;
+  padding-bottom: var(--solely-spacing-xs);
+}
+
+.timeline--horizontal-alternate .timeline__item.timeline__item--bottom .timeline__item-content {
+  padding-bottom: 0;
+  padding-top: var(--solely-spacing-xs);
+}
+
 /* ===== 待定状态 ===== */
 .timeline__item--pending>.timeline__item-tail {
   display: block !important;

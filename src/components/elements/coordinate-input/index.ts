@@ -72,6 +72,47 @@ class SolelyCoordinateInput extends BaseElement<CoordinateInputProps, Coordinate
     /** 外部点击关闭处理器引用 */
     #closeHandler: ((e: MouseEvent) => void) | null = null;
 
+    /**
+     * 纬度（十进制）
+     *
+     * 自定义访问器保证 property 赋值与 attribute 路径一样同步更新 DMS 内部状态：
+     * property → attribute 的镜像会跳过 attributeChanged 钩子，仅靠钩子无法覆盖编程赋值。
+     */
+    get latitude(): number | undefined {
+        return this.$data.latitude;
+    }
+
+    set latitude(value: number | string | undefined) {
+        const raw =
+            typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+        const num = Number.isFinite(raw) ? raw : undefined;
+        this.$data.latitude = num as number;
+        this.#latitudeDms =
+            num === undefined
+                ? { degrees: 0, minutes: 0, seconds: 0, direction: 'N' }
+                : this.decimalToDms(num, 'latitude');
+        this.refresh();
+        this.updateSecondsInputs();
+    }
+
+    /** 经度（十进制），与 latitude 同理保持 property / attribute / DMS 三者同步 */
+    get longitude(): number | undefined {
+        return this.$data.longitude;
+    }
+
+    set longitude(value: number | string | undefined) {
+        const raw =
+            typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+        const num = Number.isFinite(raw) ? raw : undefined;
+        this.$data.longitude = num as number;
+        this.#longitudeDms =
+            num === undefined
+                ? { degrees: 0, minutes: 0, seconds: 0, direction: 'E' }
+                : this.decimalToDms(num, 'longitude');
+        this.refresh();
+        this.updateSecondsInputs();
+    }
+
     /** 延迟注册外部点击监听器的定时器 */
     #closeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -572,6 +613,7 @@ class SolelyCoordinateInput extends BaseElement<CoordinateInputProps, Coordinate
     selectDirection(coordType: 'latitude' | 'longitude', direction: Direction): void {
         if (this.$data.disabled || this.$data.readonly) return;
 
+        const before = coordType === 'latitude' ? this.$data.latitude : this.$data.longitude;
         const dms = coordType === 'latitude' ? this.#latitudeDms : this.#longitudeDms;
         dms.direction = direction;
 
@@ -582,6 +624,17 @@ class SolelyCoordinateInput extends BaseElement<CoordinateInputProps, Coordinate
         // 更新十进制值
         this.updateDecimalValue(coordType);
         this.refresh();
+
+        // 方向改变会导致十进制值符号翻转（如 N → S），需要通知外部
+        const after = coordType === 'latitude' ? this.$data.latitude : this.$data.longitude;
+        if ((before ?? 0) !== (after ?? 0)) {
+            this.dispatchEvent(
+                new Event('change', {
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        }
     }
 
     /**

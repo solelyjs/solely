@@ -452,6 +452,11 @@
   box-sizing: border-box;
 }
 
+/* 插槽选项没有可见内容时，用解析后的 label / data-label 补全文案 */
+.select__slot-options ::slotted([data-fallback-label])::before {
+  content: attr(data-fallback-label);
+}
+
 .select__slot-options ::slotted(solely-select-option:hover:not([disabled])) {
   background-color: var(--solely-primary-light);
 }

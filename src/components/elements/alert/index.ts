@@ -39,6 +39,10 @@ class SolelyAlert extends BaseElement<AlertProps & { closing: boolean }> {
     private autoCloseStartedAt?: number;
     /** 暂停时可继续消耗的剩余时间 */
     private autoCloseRemaining?: number;
+    /** 指针是否悬停在组件上 */
+    private isHovered = false;
+    /** 组件内是否持有焦点（与 hover 分开计数，任一方仍在时都不能恢复倒计时） */
+    private isFocused = false;
 
     /** 提示类型（非法值回退 info） */
     getType(): AlertType {
@@ -128,9 +132,26 @@ class SolelyAlert extends BaseElement<AlertProps & { closing: boolean }> {
 
         this.lastAutoClose = delay;
         // 正在关闭过程中时不再重新开定时器
-        if (!this.$data.closing) {
-            this.scheduleAutoClose();
+        if (this.$data.closing) return;
+        if (delay <= 0) {
+            this.clearAutoCloseTimer();
+            this.autoCloseRemaining = undefined;
+            this.autoCloseStartedAt = undefined;
+            return;
         }
+        // 悬停 / 聚焦暂停期间修改配置：只更新剩余时间，等离开后再恢复计时
+        if (this.isPaused()) {
+            this.clearAutoCloseTimer();
+            this.autoCloseRemaining = delay;
+            this.autoCloseStartedAt = undefined;
+            return;
+        }
+        this.scheduleAutoClose();
+    }
+
+    /** 当前是否处于 hover / focus 暂停态 */
+    private isPaused(): boolean {
+        return this.isHovered || this.isFocused;
     }
 
     /**
@@ -158,29 +179,61 @@ class SolelyAlert extends BaseElement<AlertProps & { closing: boolean }> {
         }, delay) as unknown as number;
     }
 
+    /** 指针进入：暂停倒计时 */
+    handleMouseEnter(): void {
+        this.isHovered = true;
+        this.pauseAutoClose();
+    }
+
+    /** 指针离开：仅当焦点也不在组件内时恢复倒计时 */
+    handleMouseLeave(): void {
+        this.isHovered = false;
+        this.resumeAutoClose();
+    }
+
+    /** 焦点进入：暂停倒计时 */
+    handleFocusIn(): void {
+        this.isFocused = true;
+        this.pauseAutoClose();
+    }
+
     /**
      * hover / focus 期间暂停自动关闭，并记录剩余时间（WCAG 2.2.1 可暂停）
+     * 已在暂停态（timer 已清理）时重复调用不扣减剩余时间。
      */
-    handlePauseAutoClose(): void {
+    private pauseAutoClose(): void {
         if (!this.autoCloseTimer || this.$data.closing) return;
         const elapsed = this.autoCloseStartedAt ? Date.now() - this.autoCloseStartedAt : 0;
         this.autoCloseRemaining = Math.max(0, (this.autoCloseRemaining ?? 0) - elapsed);
+        this.autoCloseStartedAt = undefined;
         this.clearAutoCloseTimer();
     }
 
     /**
-     * 指针/焦点离开后，用剩余时间继续倒计时
+     * 指针/焦点离开后，用剩余时间继续倒计时。
+     * 悬停期间已耗尽时间（remaining <= 0）时离开即关闭，而不是永远不再关闭。
      */
-    handleResumeAutoClose(): void {
-        if (this.$data.closing || !this.autoCloseRemaining || this.getAutoCloseDelay() <= 0) return;
-        this.scheduleAutoClose(this.autoCloseRemaining);
+    private resumeAutoClose(): void {
+        if (this.$data.closing || this.isPaused()) return;
+        if (this.getAutoCloseDelay() <= 0) return;
+        // 没有暂停过（定时器仍在走 / 已关闭）时不要重置倒计时
+        if (this.autoCloseRemaining === undefined || this.autoCloseTimer) return;
+
+        const remaining = this.autoCloseRemaining;
+        if (remaining <= 0) {
+            this.autoCloseRemaining = undefined;
+            this.handleClose('auto');
+            return;
+        }
+        this.scheduleAutoClose(remaining);
     }
 
     /** focusout 只在焦点真正离开组件时恢复计时 */
     handleFocusOut(event: FocusEvent): void {
         const next = event.relatedTarget as Node | null;
         if (next && (this.contains(next) || this.shadowRoot?.contains(next))) return;
-        this.handleResumeAutoClose();
+        this.isFocused = false;
+        this.resumeAutoClose();
     }
 
     /**

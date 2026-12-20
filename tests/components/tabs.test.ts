@@ -269,4 +269,29 @@ describe('solely-tabs', () => {
         expect(el.activeKey).toBe('a');
         expect(onChange).not.toHaveBeenCalled();
     });
+
+    it('未设置 activeKey 时跳过禁用首项，默认激活首个可用项', async () => {
+        const el = createTabs([
+            { key: 'a', label: 'A', disabled: true },
+            { key: 'b', label: 'B' },
+            { key: 'c', label: 'C' },
+        ]);
+        await tick();
+        expect(el.activeKey).toBe('b');
+    });
+
+    it('Delete / 关闭操作不会移除禁用标签', async () => {
+        const el = createTabs(
+            [
+                { key: 'a', label: 'A', disabled: true },
+                { key: 'b', label: 'B' },
+            ],
+            { closable: '' },
+        );
+        await tick();
+        const tabs = el.shadowRoot.querySelectorAll('.tabs__tab');
+        keydown(tabs[0], 'Delete');
+        await tick();
+        expect(el.shadowRoot.querySelectorAll('.tabs__tab').length).toBe(2);
+    });
 });

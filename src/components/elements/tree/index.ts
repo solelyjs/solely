@@ -100,6 +100,10 @@ class SolelyTree extends BaseElement<
 
     set treeData(value: string | TreeNode[]) {
         this._treeData = typeof value === 'string' ? safeJsonParse(value, []) : Array.isArray(value) ? value : [];
+        // 新数据对应全新的节点对象：旧的懒加载标记与进行中的加载都已失效
+        this._loadedKeys.clear();
+        this._loadingKeys.clear();
+        this._expandAllToken++;
         // 重新解析会生成全新的节点对象，之前写入的默认展开/默认键随之丢失。
         // 静态 HTML 场景下 upgrade 与 connectedCallback 会各写一次 tree-data：
         // 不重置标记的话，第二遍数据会抹掉第一遍应用的默认状态，而标记仍为 true，
@@ -429,12 +433,27 @@ class SolelyTree extends BaseElement<
 
         // 异步加载：无子节点且非叶子、且提供了 loadData 时，首次展开先拉取数据
         if (willExpand && this.shouldLoadChildren(originalNode)) {
+            const token = this._expandAllToken;
+            const dataRef = this.treeData;
             this._loadedKeys.add(originalNode.key);
             this._loadingKeys.add(originalNode.key);
             // 立即重渲染：箭头进入 loading 态，避免等待期间看起来「点了没反应」
             this.flattenTree();
+            const releaseStale = () => {
+                // 同一份数据（如 collapseAll 取消）才需要清理标记；
+                // 数据已整体替换时 setter 已清空并可能开始新的加载，不能误删新标记
+                if (dataRef !== this.treeData) return;
+                this._loadedKeys.delete(originalNode.key);
+                this._loadingKeys.delete(originalNode.key);
+                this.flattenTree();
+            };
             Promise.resolve(this.loadData ? this.loadData(originalNode) : [])
                 .then(children => {
+                    if (token !== this._expandAllToken) {
+                        // 已被 collapseAll 或数据替换取消：丢弃过期结果，允许下次重新加载
+                        releaseStale();
+                        return;
+                    }
                     this._loadingKeys.delete(originalNode.key);
                     originalNode.children = Array.isArray(children) ? children : [];
                     originalNode.expanded = true;
@@ -442,6 +461,10 @@ class SolelyTree extends BaseElement<
                     this.notifyExpand(originalNode);
                 })
                 .catch(() => {
+                    if (token !== this._expandAllToken) {
+                        releaseStale();
+                        return;
+                    }
                     // 加载失败时保持折叠，允许下次重试
                     this._loadedKeys.delete(originalNode.key);
                     this._loadingKeys.delete(originalNode.key);

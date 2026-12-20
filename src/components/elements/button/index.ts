@@ -37,6 +37,9 @@ import template from './index.html?solely';
     ],
 })
 class SolelyButton extends BaseElement<ButtonProps, ButtonRefs> {
+    /** 监听 light DOM 插槽内容变化，驱动图标 / 默认内容条件重渲染 */
+    private slotObserver?: MutationObserver;
+
     /** 统一尺寸语义：middle / default 归一为 medium */
     get size(): ButtonSize {
         return normalizeSize(this.$data.size);
@@ -52,6 +55,18 @@ class SolelyButton extends BaseElement<ButtonProps, ButtonRefs> {
     mounted() {
         // 初始化时刷新按钮类名
         this.refresh();
+        this.slotObserver = new MutationObserver(() => this.refresh());
+        this.slotObserver.observe(this, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['slot'],
+        });
+    }
+
+    unmounted(): void {
+        this.slotObserver?.disconnect();
+        this.slotObserver = undefined;
     }
 
     /** 视觉类型（非法值回退 default） */

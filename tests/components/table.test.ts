@@ -1446,6 +1446,76 @@ describe('solely-table - 行级单元格插槽稳定定位（R-06）', () => {
     });
 });
 
+describe('solely-table - 原地修改输入后的缓存失效', () => {
+    const CACHE_DATA = [
+        { id: '1', name: 'Alice', age: 20 },
+        { id: '2', name: 'Bob', age: 30 },
+    ];
+
+    const CACHE_COLUMNS: TableColumn[] = [
+        { title: 'Name', dataIndex: 'name', key: 'name' },
+        { title: 'Age', dataIndex: 'age', key: 'age' },
+    ];
+
+    it('受控 sort 对象原地修改 order 后重新排序', async () => {
+        const el = createTable({ 'row-key': 'id' }, CACHE_COLUMNS, CACHE_DATA);
+        el.sort = { column: 'age', order: 'asc' };
+        await tick();
+
+        const firstName = () => (el.shadowRoot.querySelector('tr[part="row"] td') as HTMLElement).textContent?.trim();
+        expect(firstName()).toBe('Alice');
+
+        el.sort.order = 'desc';
+        await tick();
+        expect(firstName()).toBe('Bob');
+    });
+
+    it('受控 filterValues 原地 push 后刷新展示结果', async () => {
+        const el = createTable({ 'row-key': 'id' }, CACHE_COLUMNS, CACHE_DATA);
+        el.filterValues = { name: ['Alice'] };
+        await tick();
+        expect(el.shadowRoot.querySelectorAll('tr[part="row"]').length).toBe(1);
+
+        el.filterValues.name.push('Bob');
+        await tick();
+        expect(el.shadowRoot.querySelectorAll('tr[part="row"]').length).toBe(2);
+    });
+
+    it('受控 selectedKeys 原地 push（含原始数组 + refresh）后选中结果更新', async () => {
+        const el = createTable({ 'row-key': 'id', selectable: '' }, CACHE_COLUMNS, CACHE_DATA);
+        const rawKeys = ['1'];
+        el.selectedKeys = rawKeys;
+        await tick();
+        expect(el.getSelectedKeys()).toEqual(['1']);
+
+        // 原始数组原地修改（无响应式通知）：手动 refresh 也必须丢弃旧缓存
+        rawKeys.push('2');
+        el.refresh();
+        await tick();
+        expect(el.getSelectedKeys()).toEqual(['1', '2']);
+        expect(el.isRowSelected(CACHE_DATA[1], 1)).toBe(true);
+    });
+
+    it('无关响应式字段变更不会清空展示缓存而重复排序', async () => {
+        const sorter = vi.fn((a: Record<string, unknown>, b: Record<string, unknown>) => Number(a.age) - Number(b.age));
+        const el = createTable({ 'row-key': 'id' }, CACHE_COLUMNS, CACHE_DATA);
+        // columns 通过 attribute 传入会丢失函数字段，这里用 property 赋值保留 sorter
+        el.columns = [
+            { title: 'Name', dataIndex: 'name', key: 'name' },
+            { title: 'Age', dataIndex: 'age', key: 'age', sortable: true, sorter },
+        ];
+        el.sort = { column: 'age', order: 'desc' };
+        await tick();
+        const initialCalls = sorter.mock.calls.length;
+        expect(initialCalls).toBeGreaterThan(0);
+
+        // 仅影响外观的字段：展示数据应继续命中缓存
+        el.striped = true;
+        await tick();
+        expect(sorter.mock.calls.length).toBe(initialCalls);
+    });
+});
+
 describe('solely-table - 固定列中的行级插槽按钮', () => {
     const OP_COLUMNS: TableColumn[] = [
         { title: '姓名', dataIndex: 'name', key: 'name', width: 120, fixed: 'left' },

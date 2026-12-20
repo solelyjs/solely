@@ -30,6 +30,9 @@ import template from './index.html?solely';
     ],
 })
 class SolelyFab extends BaseElement<FabProps, FabRefs> {
+    /** 监听 light DOM 插槽内容变化，驱动图标插槽条件重渲染 */
+    private slotObserver?: MutationObserver;
+
     /** 统一尺寸语义：middle / default 归一为 medium */
     get size(): FabSize {
         return normalizeSize(this.$data.size);
@@ -76,6 +79,18 @@ class SolelyFab extends BaseElement<FabProps, FabRefs> {
      */
     mounted(): void {
         this.refresh();
+        this.slotObserver = new MutationObserver(() => this.refresh());
+        this.slotObserver.observe(this, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['slot'],
+        });
+    }
+
+    unmounted(): void {
+        this.slotObserver?.disconnect();
+        this.slotObserver = undefined;
     }
 
     /**

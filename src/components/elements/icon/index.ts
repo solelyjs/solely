@@ -14,25 +14,38 @@ import template from './index.html?solely';
 const iconRegistry = new Map<string, string>();
 
 const svgSpriteCache: Map<string, { viewBox: string; content: string }> = new Map();
-let spriteLoadingPromise: Promise<void> | null = null;
+/** 每个 sprite 路径在途/已完成的加载任务：多路径互不阻塞，同路径去重 */
+const spriteLoadingPromises = new Map<string, Promise<void>>();
+const loadedSpritePaths = new Set<string>();
 
 /** 开发期已提示过的缺失图标名，避免每次渲染刷屏 */
 const warnedMissingIcons = new Set<string>();
 
+/**
+ * 加载 SVG Sprite 文件。
+ * 失败时 Promise reject；同一路径在途请求复用，失败后可重试。
+ */
 export async function loadIconSprite(path: string): Promise<void> {
-    if (spriteLoadingPromise) return spriteLoadingPromise;
+    if (!path) return Promise.resolve();
+    if (loadedSpritePaths.has(path)) return Promise.resolve();
 
-    if (svgSpriteCache.size > 0) return Promise.resolve();
+    const existing = spriteLoadingPromises.get(path);
+    if (existing) return existing;
 
-    spriteLoadingPromise = (async () => {
+    const task = (async () => {
         try {
-            const response = await fetch(path);
+            // 先让出一次微任务：即使 fetch 同步抛错，task 也已入 map，finally 才能正确清理
+            const response = await Promise.resolve().then(() => fetch(path));
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`);
+            }
             const text = await response.text();
 
             const parser = new DOMParser();
             const doc = parser.parseFromString(text, 'image/svg+xml');
             const symbols = doc.querySelectorAll('symbol');
 
+            let loadedCount = 0;
             symbols.forEach(symbol => {
                 const id = symbol.id;
                 const viewBox = symbol.getAttribute('viewBox') || '0 0 16 16';
@@ -40,16 +53,27 @@ export async function loadIconSprite(path: string): Promise<void> {
 
                 if (id && content) {
                     svgSpriteCache.set(id, { viewBox, content });
+                    loadedCount += 1;
                 }
             });
 
+            if (loadedCount === 0) {
+                throw new Error('No icon symbols found in sprite');
+            }
+
+            loadedSpritePaths.add(path);
             console.info(`[Solely Icon] Loaded ${svgSpriteCache.size} icons from sprite`);
         } catch (error) {
             console.warn('[Solely Icon] Failed to load icon sprite:', error);
+            // 失败必须向上抛出：组件据此派发 sprite-error，且允许重试
+            throw error;
+        } finally {
+            spriteLoadingPromises.delete(path);
         }
     })();
 
-    return spriteLoadingPromise;
+    spriteLoadingPromises.set(path, task);
+    return task;
 }
 
 /**
@@ -57,24 +81,62 @@ export async function loadIconSprite(path: string): Promise<void> {
  * @param path 相对于 public 目录的路径
  */
 export function setIconSpritePath(path: string): void {
-    loadIconSprite(path);
+    // 命令式入口：失败由 loadIconSprite 记录告警，这里吞掉 rejection 避免 unhandled rejection
+    void loadIconSprite(path).catch(() => undefined);
 }
 
 /**
- * 获取 sprite 加载状态
+ * 获取 sprite 加载状态（任意路径仍在加载中）
  * @returns 是否正在加载
  */
 export function isSpriteLoading(): boolean {
-    return !!spriteLoadingPromise;
+    return spriteLoadingPromises.size > 0;
 }
 
 /**
  * 等待 sprite 加载完成
+ * @param path 仅等待指定路径的在途任务；省略时等待当前所有在途任务全部结束（任一失败仍会 reject）
  * @returns Promise
  */
-export function waitForSpriteLoad(): Promise<void> {
-    if (spriteLoadingPromise) return spriteLoadingPromise;
-    return Promise.resolve();
+export function waitForSpriteLoad(path?: string): Promise<void> {
+    if (path) {
+        if (loadedSpritePaths.has(path)) return Promise.resolve();
+        const task = spriteLoadingPromises.get(path);
+        return task ? task : Promise.resolve();
+    }
+    if (spriteLoadingPromises.size === 0) return Promise.resolve();
+    const tasks = Array.from(spriteLoadingPromises.values());
+    // 等待所有任务落定后再决定结果，避免失败源提前 reject 打断其它源的加载
+    return Promise.all(
+        tasks.map(task =>
+            task.then(
+                () => ({ ok: true as const, error: undefined }),
+                error => ({ ok: false as const, error }),
+            ),
+        ),
+    ).then(results => {
+        const failed = results.find(result => !result.ok);
+        if (failed && !failed.ok) throw failed.error;
+    });
+}
+
+/**
+ * 等待当前所有在途 sprite 任务落定（不因单个源失败提前结束或抛出）
+ * 组件在未指定 sprite 属性时用它兜底：加载结束后按自身图标是否可用决定派发事件。
+ */
+function waitForAllSpriteTasksSettled(): Promise<{ hadFailure: boolean }> {
+    const tasks = Array.from(spriteLoadingPromises.values());
+    if (tasks.length === 0) return Promise.resolve({ hadFailure: false });
+    return Promise.all(
+        tasks.map(task =>
+            task.then(
+                () => true,
+                () => false,
+            ),
+        ),
+    ).then(results => ({
+        hadFailure: results.some(ok => !ok),
+    }));
 }
 
 /**
@@ -292,7 +354,7 @@ class SolelyIcon extends BaseElement<IconProps, IconRefs> {
         // 如果已经在注册表中，直接返回 true
         if (hasIcon(this.$data.name)) return true;
         // 如果 sprite 正在加载，返回 true（SVG 元素会被创建，内容稍后更新）
-        if (spriteLoadingPromise) return true;
+        if (isSpriteLoading()) return true;
         // 如果有 sprite 属性，返回 true（会触发加载）
         if (this.$data.sprite) return true;
 
@@ -359,21 +421,26 @@ class SolelyIcon extends BaseElement<IconProps, IconRefs> {
         if (sprite) {
             try {
                 await loadIconSprite(sprite);
+                this.refresh();
                 this.updateSvgContent();
                 // 从组件内部派发 sprite-loaded 事件，确保 composed: true 可穿透 Shadow DOM
                 this.dispatchEvent(new Event('sprite-loaded', { bubbles: true, composed: true }));
             } catch {
+                this.refresh();
                 this.updateSvgContent();
                 this.dispatchEvent(new Event('sprite-error', { bubbles: true, composed: true }));
             }
-        } else if (spriteLoadingPromise) {
-            try {
-                await spriteLoadingPromise;
-                this.updateSvgContent();
-                this.dispatchEvent(new Event('sprite-loaded', { bubbles: true, composed: true }));
-            } catch {
-                this.updateSvgContent();
+        } else if (isSpriteLoading()) {
+            // 多源并发时等待全部落定：只按本组件图标是否可用判断成败，
+            // 避免一个无关 sprite 源失败把已从其它源加载的图标误报为 sprite-error。
+            const { hadFailure } = await waitForAllSpriteTasksSettled();
+            this.refresh();
+            this.updateSvgContent();
+            const hasOwnIcon = !!this.$data.name && hasIcon(this.$data.name);
+            if (hadFailure && !hasOwnIcon) {
                 this.dispatchEvent(new Event('sprite-error', { bubbles: true, composed: true }));
+            } else {
+                this.dispatchEvent(new Event('sprite-loaded', { bubbles: true, composed: true }));
             }
         } else {
             this.updateSvgContent();

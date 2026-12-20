@@ -322,3 +322,40 @@ describe('coordinate-input 方向箭头', () => {
         expect(css).toContain('top: calc(100% + 1px);');
     });
 });
+
+describe('coordinate-input 编程赋值与方向变更', () => {
+    it('property 写入 latitude/longitude 会同步度分秒显示，移除属性后归零', async () => {
+        const el = createInput();
+        await tick();
+
+        el.latitude = 45.5;
+        await tick();
+        expect(el.getDmsCoordinateValue().latitude).toMatchObject({ degrees: 45, minutes: 30, seconds: 0 });
+        expect(el.$refs.latitudeDegreesInput.value).toBe('45');
+        expect(el.$refs.latitudeMinutesInput.value).toBe('30');
+
+        el.longitude = -73.5;
+        await tick();
+        expect(el.getDmsCoordinateValue().longitude.direction).toBe('W');
+        expect(el.$refs.longitudeDegreesInput.value).toBe('73');
+
+        el.removeAttribute('latitude');
+        await tick();
+        expect(el.getDmsCoordinateValue().latitude).toEqual({ degrees: 0, minutes: 0, seconds: 0, direction: 'N' });
+        expect(el.$refs.latitudeDegreesInput.value).toBe('');
+    });
+
+    it('selectDirection 改变十进制值（符号翻转）时派发 change，同方向不派发', async () => {
+        const el = createInput({ latitude: '12', 'show-direction': '' });
+        await tick();
+        const onChange = vi.fn();
+        el.addEventListener('change', onChange);
+
+        el.selectDirection('latitude', 'S');
+        expect(el.value.latitude).toBe(-12);
+        expect(onChange).toHaveBeenCalledTimes(1);
+
+        el.selectDirection('latitude', 'S');
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+});

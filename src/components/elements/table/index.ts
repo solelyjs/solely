@@ -173,15 +173,27 @@ class SolelyTable extends BaseElement<TableProps> {
     }
 
     /**
-     * dataSource 发生变化（含数组原地 push/splice）时清空展示缓存。
+     * 响应式数据发生变化时清空展示/受控选中缓存。
      *
-     * 基座会为任何响应式变更调度重渲染，但缓存只按引用判断会继续返回旧结果；
-     * 这里在渲染前失效缓存，保证通过代理数组的原地修改也能生效。
+     * `sort.order = 'desc'`、`filterValues.x.push(...)`、`selectedKeys.push(...)`
+     * 这类原地修改不会更换引用，只按引用比较会继续命中旧缓存；只对真正影响
+     * 对应结果的字段失效，避免无关响应式变更反复触发筛选/排序重算。
      */
     #handleReactiveDataChange = (event: Event): void => {
         const path = (event as CustomEvent).detail?.path as unknown;
-        if (Array.isArray(path) && (path[0] === 'dataSource' || path[0] === 'columns')) {
-            this.#displayedDataSourceCache = null;
+        if (!Array.isArray(path)) return;
+        switch (path[0]) {
+            case 'dataSource':
+            case 'columns':
+            case 'sort':
+            case 'filterValues':
+                this.#displayedDataSourceCache = null;
+                break;
+            case 'selectedKeys':
+                this.#controlledSelectionCache = null;
+                break;
+            default:
+                break;
         }
     };
 
@@ -190,13 +202,14 @@ class SolelyTable extends BaseElement<TableProps> {
     }
 
     /**
-     * 刷新前丢弃展示数据缓存。
+     * 刷新前丢弃展示数据 / 受控选中缓存。
      *
-     * 数据源可能被原地修改（响应式代理的 push/splice，或调用方持有原始数组后手动
+     * 数据可能被原地修改（响应式代理的 push/splice，或调用方持有原始数组后手动
      * refresh）：缓存只按引用判断会把修改前的结果继续返回，表现为“数据变了但表格不动”。
      */
     public refresh(): void {
         this.#displayedDataSourceCache = null;
+        this.#controlledSelectionCache = null;
         super.refresh();
     }
 

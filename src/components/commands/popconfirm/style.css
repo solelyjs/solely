@@ -43,6 +43,8 @@
 
 .solely-popconfirm.is-closing {
   animation: solely-popconfirm-fade-out var(--solely-transition-duration) var(--solely-transition-timing) forwards;
+  /* 关闭动画期间不接收点击，避免重复触发回调 */
+  pointer-events: none;
 }
 
 /* ==================== 箭头样式 ==================== */

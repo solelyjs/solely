@@ -3,9 +3,9 @@
     class="alert"
     :class="this.getAlertClasses()"
     role="alert"
-    @mouseenter="this.handlePauseAutoClose()"
-    @mouseleave="this.handleResumeAutoClose()"
-    @focusin="this.handlePauseAutoClose()"
+    @mouseenter="this.handleMouseEnter()"
+    @mouseleave="this.handleMouseLeave()"
+    @focusin="this.handleFocusIn()"
     @focusout="this.handleFocusOut(event)"
 >
     <If test="this.shouldRenderIcon()">

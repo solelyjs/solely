@@ -838,3 +838,39 @@ describe('无障碍', () => {
         expect(el.getFileList()).toHaveLength(0);
     });
 });
+
+describe('重挂载状态保持', () => {
+    it('上传完成 / 取消后移动节点重挂载不会回退到旧快照', async () => {
+        const el = mount({ action: '/api/upload', multiple: '' });
+        await tick();
+
+        selectFiles(el, [
+            new File(['a'], 'a.txt', { type: 'text/plain' }),
+            new File(['b'], 'b.txt', { type: 'text/plain' }),
+        ]);
+        await tick();
+        expect(MockXHR.instances).toHaveLength(2);
+
+        const [firstXhr] = MockXHR.instances;
+        firstXhr.emitUploadProgress(50, 100);
+        await tick();
+        firstXhr.respond(200, JSON.stringify({ url: 'https://cdn.example.com/a.txt' }));
+        await tick();
+
+        // 取消第二条
+        const second = el.getFileList()[1];
+        el.abort(second.uid);
+        await tick();
+        expect(el.getFileList().map((f: any) => f.status)).toEqual(['done', 'cancelled']);
+
+        // 模拟重新挂载（虚拟列表 / DOM 移动）
+        const holder = document.createElement('div');
+        document.body.appendChild(holder);
+        holder.appendChild(el);
+        await tick();
+
+        expect(el.getFileList().map((f: any) => f.status)).toEqual(['done', 'cancelled']);
+        expect(el.getFileList()[0].url).toBe('https://cdn.example.com/a.txt');
+        expect(el.isUploading()).toBe(false);
+    });
+});

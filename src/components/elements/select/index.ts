@@ -583,6 +583,18 @@ class SolelySelect
     }
 
     /**
+     * 插槽选项是否存在可见内容（元素子节点，或非空白文本）。
+     * 仅空白文本 / 注释 / <template> 不构成可见内容，需要回退到 label。
+     */
+    private hasVisibleSlotContent(el: Element): boolean {
+        return Array.from(el.childNodes).some(node => {
+            if (node.nodeType === Node.ELEMENT_NODE) return node.nodeName !== 'TEMPLATE';
+            if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').trim() !== '';
+            return false;
+        });
+    }
+
+    /**
      * 从插槽收集选项
      */
     collectSlotOptions(): void {
@@ -618,9 +630,16 @@ class SolelySelect
 
         this.$data.useSlot = true;
         this.$data.slotOptions = optionChildren.map(el => {
+            const label = this.getSlotOptionLabel(el);
+            // 下拉直接投影子节点：没有可见内容时用 label 补全文案，避免空白选项
+            if (label && !this.hasVisibleSlotContent(el)) {
+                el.setAttribute('data-fallback-label', label);
+            } else {
+                el.removeAttribute('data-fallback-label');
+            }
             return {
                 value: this.getSlotOptionValue(el),
-                label: this.getSlotOptionLabel(el),
+                label,
                 disabled: parseBooleanAttribute(el.getAttribute('disabled')),
                 isGroup: el.hasAttribute('data-group') ? true : undefined,
                 element: el,
@@ -837,7 +856,14 @@ class SolelySelect
             const entry = this.findOptionEntry(value);
             if (entry) {
                 if (entry.element) {
-                    this.cloneSlotContent(target, entry.element, value);
+                    const rawEl = toRaw(entry.element) as Element;
+                    if (this.hasVisibleSlotContent(rawEl)) {
+                        // 与下拉展示保持一致：有内容时原样克隆（含富内容），不被 label 覆盖
+                        this.cloneSlotContent(target, entry.element, entry.label || value);
+                    } else {
+                        // 无可见内容时回退到解析后的 label / data-label，再回退 value，避免触发区空白
+                        target.textContent = entry.label || value;
+                    }
                 } else {
                     this.renderOptionContent(target, entry);
                 }
@@ -967,7 +993,10 @@ class SolelySelect
             // 回到 options 模式时清理插槽上的临时状态
             Array.from(this.children)
                 .filter(el => el.hasAttribute('data-value') || this.isDeclarativeOptionElement(el))
-                .forEach(el => this.cleanupSlotOptionState(el as HTMLElement));
+                .forEach(el => {
+                    this.cleanupSlotOptionState(el as HTMLElement);
+                    el.removeAttribute('data-fallback-label');
+                });
             return;
         }
 

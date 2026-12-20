@@ -22,6 +22,9 @@ import template from './index.html?solely';
     ],
 })
 class SolelyDivider extends BaseElement<DividerProps & { hasSlotContent: boolean }> {
+    /** 监听 light DOM 插槽内容变化，重新判定是否有内容 */
+    private slotObserver?: MutationObserver;
+
     /**
      * 获取 divider class 对象
      */
@@ -41,6 +44,21 @@ class SolelyDivider extends BaseElement<DividerProps & { hasSlotContent: boolean
         this.refresh();
         // 检查是否有 slot 内容
         this.$data.hasSlotContent = this.hasMeaningfulSlotContent();
+        this.slotObserver = new MutationObserver(() => {
+            this.$data.hasSlotContent = this.hasMeaningfulSlotContent();
+            this.refresh();
+        });
+        this.slotObserver.observe(this, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['slot'],
+        });
+    }
+
+    unmounted(): void {
+        this.slotObserver?.disconnect();
+        this.slotObserver = undefined;
     }
 
     /**

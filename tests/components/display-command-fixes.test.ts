@@ -54,6 +54,27 @@ afterEach(async () => {
     clearBody();
 });
 
+describe('timeline 交替模式样式权重', () => {
+    it('显式 position / verticalPosition 规则排在 nth-child 之后并达到同等权重', () => {
+        const css = readCss('elements/timeline/style.css').replace(/\s+/g, ' ');
+        const nthOdd = css.indexOf('.timeline--alternate .timeline__item:nth-child(odd) .timeline__item-content');
+        const explicitLeft = css.indexOf(
+            '.timeline--alternate .timeline__item.timeline__item--left .timeline__item-content',
+        );
+        const explicitRight = css.indexOf(
+            '.timeline--alternate .timeline__item.timeline__item--right .timeline__item-content',
+        );
+        expect(explicitLeft).toBeGreaterThan(nthOdd);
+        expect(explicitRight).toBeGreaterThan(nthOdd);
+        expect(css).toContain(
+            '.timeline--horizontal-alternate .timeline__item.timeline__item--top .timeline__item-content',
+        );
+        expect(css).toContain(
+            '.timeline--horizontal-alternate .timeline__item.timeline__item--bottom .timeline__item-content',
+        );
+    });
+});
+
 describe('steps', () => {
     it('所有触发路径派发统一的 { current, index, item }', async () => {
         const el = await mountAndWait<any>('solely-steps', {

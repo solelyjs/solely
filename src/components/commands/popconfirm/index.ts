@@ -51,6 +51,8 @@ interface PopconfirmEntry {
     stopObserve: () => void;
     /** 关闭时还原触发元素的 aria-haspopup / aria-expanded */
     restoreTriggerAria: () => void;
+    /** 取消回调：外部点击 / 切换目标 / 再次点击触发元素等“非确认”关闭时触发 */
+    cancel?: () => void;
 }
 
 let currentPopconfirm: PopconfirmEntry | null = null;
@@ -68,9 +70,9 @@ function ensureStylesInjected(): void {
 }
 
 /** 立即移除当前 Popconfirm（无动画） */
-function destroyCurrentSync(): void {
+function destroyCurrentSync(notifyCancel = false): void {
     if (!currentPopconfirm) return;
-    const { element, cleanup, overlay, stopObserve, restoreTriggerAria } = currentPopconfirm;
+    const { element, cleanup, overlay, stopObserve, restoreTriggerAria, cancel } = currentPopconfirm;
     currentPopconfirm = null;
     restoreTriggerAria();
     cleanup();
@@ -79,6 +81,9 @@ function destroyCurrentSync(): void {
     // 出栈 + 释放：由基座按“焦点是否仍在浮层内”判断是否还原
     overlay.deactivate();
     overlay.dispose();
+    if (notifyCancel && cancel) {
+        void safeAsyncCallback(() => cancel());
+    }
 }
 
 /** 带动画关闭当前 Popconfirm（fire-and-forget） */
@@ -101,7 +106,7 @@ function closeCurrentAnimated(): void {
         closingPopconfirms.delete(element);
         element.remove();
         overlay.dispose();
-    }, ANIMATION_DURATION.FAST);
+    }, ANIMATION_DURATION.NORMAL);
     closingPopconfirms.set(element, { timer, overlay, stopObserve });
 }
 
@@ -295,6 +300,8 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
 
     const handleConfirm = (): void => {
         if (pending) return;
+        // 关闭动画期间气泡仍在 DOM 中：只允许当前实例响应，避免重复回调
+        if (currentPopconfirm?.element !== overlay) return;
 
         let result: unknown;
         try {
@@ -329,6 +336,8 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
 
     const handleCancel = (): void => {
         if (pending) return;
+        // 已开始关闭（或已切换到其它气泡）时不再响应，避免与确定回调叠加
+        if (currentPopconfirm?.element !== overlay) return;
         closeCurrentAnimated();
         void safeAsyncCallback(() => options.onCancel?.());
     };
@@ -482,6 +491,7 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
         overlay: overlayHandle,
         stopObserve,
         restoreTriggerAria,
+        cancel: options.onCancel,
     };
 
     const close = () => {
@@ -528,7 +538,8 @@ function bind(
             // 同一目标：再次激活等价切换关闭；不同目标：关闭旧的并直接打开新的
             // （键盘 Enter/Space 不会先触发 mousedown，不能依赖外部点击关闭逻辑）
             const sameTarget = currentPopconfirm.target === target;
-            destroyCurrentSync();
+            // 未被确认即关闭：与 show() 外部点击关闭保持一致的 onCancel 语义
+            destroyCurrentSync(true);
             instance = null;
             // 外部点击已由 bind 的 document mousedown 处理，避免重复 onCancel
             if (!sameTarget) instance = show(target, options as PopconfirmOptions, false);
@@ -550,8 +561,8 @@ function bind(
         // 如果点击的是绑定元素，不关闭（由 handleClick 处理）
         if (target.contains(targetElement)) return;
 
-        // 否则关闭 Popconfirm
-        destroyCurrentSync();
+        // 否则关闭 Popconfirm（外部点击关闭同样视为取消）
+        destroyCurrentSync(true);
         instance = null;
     };
 

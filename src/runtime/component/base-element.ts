@@ -843,7 +843,8 @@ class BaseElement<
         if (newValue === null) {
             fallback = hasDefault ? resolvedDefault : desc.type === 'boolean' ? false : undefined;
         } else {
-            fallback = hasDefault ? resolvedDefault : oldDataValue;
+            // 非法属性值（number="abc" / 非法 JSON）保留旧值，避免误清空已生效的状态
+            fallback = oldDataValue;
         }
         const next = this.#convertAttrValue(newValue, fallback, desc.type, name);
 

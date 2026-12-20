@@ -5,8 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Popconfirm from '../../src/components/commands/popconfirm';
 
-// 关闭动画 ANIMATION_DURATION.FAST = 200ms，多等一点确保 DOM 已移除
-const waitClose = () => new Promise<void>(r => setTimeout(r, 250));
+// 关闭动画与 --solely-transition-duration 对齐（300ms），多等一点确保 DOM 已移除
+const waitClose = () => new Promise<void>(r => setTimeout(r, 350));
 
 function createTarget(): HTMLButtonElement {
     const target = document.createElement('button');
@@ -286,5 +286,45 @@ describe('Popconfirm command component', () => {
         header = content.querySelector('.solely-popconfirm__header') as HTMLElement;
         expect(header.querySelector('.solely-popconfirm__icon')?.textContent).toBe('★');
         expect(content.querySelector('.solely-popconfirm__title')).toBeNull();
+    });
+});
+
+describe('Popconfirm 关闭期回调保护', () => {
+    it('同步 onConfirm 关闭动画期间重复点击确定/取消不会叠加回调', async () => {
+        const target = createTarget();
+        const onConfirm = vi.fn();
+        const onCancel = vi.fn();
+        Popconfirm.show(target, { title: '确定？', onConfirm, onCancel });
+
+        const okBtn = document.querySelector('.solely-popconfirm__btn--ok') as HTMLButtonElement;
+        const cancelBtn = document.querySelector('.solely-popconfirm__btn--cancel') as HTMLButtonElement;
+        okBtn.click();
+        okBtn.click();
+        cancelBtn.click();
+
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onCancel).not.toHaveBeenCalled();
+        await waitClose();
+    });
+
+    it('bind：再次点击触发元素与点击外部关闭都会触发 onCancel', async () => {
+        const target = createTarget();
+        const onCancel = vi.fn();
+        const instance = Popconfirm.bind(target, { title: '切换', onCancel });
+
+        target.click();
+        expect(document.querySelector('.solely-popconfirm')).not.toBeNull();
+
+        // 再次点击同一触发元素：切换关闭，视为取消
+        target.click();
+        expect(onCancel).toHaveBeenCalledTimes(1);
+
+        // 重新打开后点击外部：同样视为取消
+        target.click();
+        document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(onCancel).toHaveBeenCalledTimes(2);
+
+        instance.destroy();
+        await waitClose();
     });
 });

@@ -333,6 +333,75 @@ describe('solely-alert auto-close 生命周期', () => {
     });
 });
 
+describe('solely-alert 悬停 / 聚焦暂停 auto-close', () => {
+    function mountAlert(attrs: Record<string, string> = {}): any {
+        const el = document.createElement('solely-alert') as any;
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        document.body.appendChild(el);
+        return el;
+    }
+
+    it('悬停期间剩余时间耗尽后，离开时会立即关闭而不是永远不再关闭', async () => {
+        const el = mountAlert({ 'auto-close': '100', closable: '' });
+        await tick(10);
+        const alert = el.shadowRoot.querySelector('.alert') as HTMLElement;
+
+        // 模拟定时器回调延迟 / 时钟跳变：暂停时已超过原定关闭时间，剩余时间归零
+        const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 500);
+        alert.dispatchEvent(new MouseEvent('mouseenter'));
+        nowSpy.mockRestore();
+        expect(el.$data.closing).toBeFalsy();
+
+        alert.dispatchEvent(new MouseEvent('mouseleave'));
+        await tick();
+        expect(el.$data.closing).toBe(true);
+        await tick(350);
+        expect(el.isConnected).toBe(false);
+    });
+
+    it('hover 与 focus 独立计数：鼠标离开但焦点仍在时不会恢复倒计时', async () => {
+        const el = mountAlert({ 'auto-close': '30', closable: '' });
+        await tick();
+        const alert = el.shadowRoot.querySelector('.alert') as HTMLElement;
+
+        alert.dispatchEvent(new MouseEvent('mouseenter'));
+        alert.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        await tick(60);
+
+        alert.dispatchEvent(new MouseEvent('mouseleave'));
+        await tick(60);
+        expect(el.isConnected).toBe(true);
+        expect(el.$data.closing).toBeFalsy();
+
+        alert.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        await tick();
+        expect(el.$data.closing).toBe(true);
+        await tick(350);
+        expect(el.isConnected).toBe(false);
+    });
+
+    it('暂停期间修改 auto-close 不会提前启动倒计时', async () => {
+        const el = mountAlert({ 'auto-close': '2000', closable: '' });
+        await tick();
+        const alert = el.shadowRoot.querySelector('.alert') as HTMLElement;
+
+        alert.dispatchEvent(new MouseEvent('mouseenter'));
+        await tick(10);
+        el.setAttribute('auto-close', '20');
+        await tick(60);
+
+        expect(el.isConnected).toBe(true);
+        expect(el.$data.closing).toBeFalsy();
+
+        // 离开后按新配置的剩余时间关闭
+        alert.dispatchEvent(new MouseEvent('mouseleave'));
+        await tick(40);
+        expect(el.$data.closing).toBe(true);
+        await tick(350);
+        expect(el.isConnected).toBe(false);
+    });
+});
+
 describe('solely-divider 内容判定', () => {
     async function mountDivider(...nodes: Node[]): Promise<any> {
         const el = document.createElement('solely-divider');

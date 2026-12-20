@@ -80,12 +80,24 @@ class SolelyPagination extends BaseElement<PaginationProps> {
     }
 
     set current(value: number) {
-        const normalized = Math.max(1, this.#toInt(value, this.$data.current || 1));
+        const raw = Math.max(1, this.#toInt(value, this.$data.current || 1));
+        // 初始化 / attribute 回放时 total/pageSize 可能尚未同步，先不做上限夹取；
+        // 之后 total/pageSize 变化会重新夹取，展示层由 getEffectiveCurrent 统一兜底。
+        const normalized = this.isSyncingProps
+            ? raw
+            : Math.min(raw, this.#pageLimit(this.$data.total, this.$data.pageSize));
         if (normalized === this.$data.current) return;
         this.$data.current = normalized;
         // 框架初始化/attribute 同步/属性升级期间不派发业务事件
         if (this.isSyncingProps) return;
         this.#emitChange(normalized, this.$data.pageSize);
+    }
+
+    /** 运行时通过 attribute 写入 current 时同样夹取到合法页码上限 */
+    attributeChanged(name: string): void {
+        if (name !== 'current') return;
+        const clamped = this.#clampCurrent(this.$data.current, this.$data.total, this.$data.pageSize);
+        if (clamped !== this.$data.current) this.$data.current = clamped;
     }
 
     /**
