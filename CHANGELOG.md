@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
 ### ⚠️ Breaking
 
 - **modal**: 状态图标由正文区域移到头部标题行（仍受 `showIcon` / `icon` 控制），移除 `.solely-modal__content-wrapper` 包装层；正文 `.solely-modal__content` 直接作为 `.solely-modal__body` 子元素占据整宽。迁移：依赖图标紧邻正文或 `content-wrapper` 的自定义样式 / DOM 结构断言同步调整。
@@ -1128,7 +1130,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/solelyjs/solely/compare/v0.8.3...v0.9.0
 [0.8.3]: https://github.com/solelyjs/solely/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/solelyjs/solely/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/solelyjs/solely/compare/v0.8.0...v0.8.1

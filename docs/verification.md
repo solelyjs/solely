@@ -205,14 +205,14 @@ createRouter({ routes, maxKeepAlive: 1 });
 
 ```bash
 npm run pack:local
-# 会先 build + check:exports + check:dist-fresh，再产出 solely-0.8.3.tgz
+# 会先 build + check:exports + check:dist-fresh，再产出 solely-0.9.0.tgz
 ```
 
 然后在一个空目录安装并验证所有入口（Node 20/22）：
 
 ```bash
 mkdir -p /tmp/solely-smoke && cd /tmp/solely-smoke && npm init -y
-npm i /path/to/solely/solely-0.8.3.tgz
+npm i /path/to/solely/solely-0.9.0.tgz
 
 node --input-type=module -e "import('solely').then(m=>console.log('main', typeof m.BaseElement, typeof m.buildIR))"
 node --input-type=module -e "import('solely/compiler').then(m=>console.log('compiler', typeof m.buildIR))"
@@ -226,7 +226,7 @@ node -e "const s=require('solely'); console.log('cjs', typeof s.BaseElement)"
 再确认 tarball 里关键入口齐全：
 
 ```bash
-tar -tf solely-0.8.3.tgz | grep -E "package/dist/(index|plugin|compiler/index|components/elements/button/index)"
+tar -tf solely-0.9.0.tgz | grep -E "package/dist/(index|plugin|compiler/index|components/elements/button/index)"
 ```
 
 ---
