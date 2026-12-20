@@ -61,7 +61,13 @@ export type { TimelineProps, TimelineMode, TimelineItem, TimelineItemPosition } 
 export type { BackTopProps } from './backtop/types';
 export type { UploadProps, UploadFile, UploadListType } from './upload/types';
 export type { RateProps } from './rate/types';
-export type { SliderProps } from './slider/types';
+export type {
+    SliderProps,
+    SliderStep,
+    SliderValue,
+    SliderTooltipContent,
+    SliderTooltipFormatter,
+} from './slider/types';
 export type { TreeProps, TreeNode } from './tree/types';
 export type { CoordinateInputProps, CoordinateType, DMS, Coordinate, DMSCoordinate } from './coordinate-input/types';
 export type { TooltipProps, TooltipPlacement, TooltipTrigger } from './tooltip/types';

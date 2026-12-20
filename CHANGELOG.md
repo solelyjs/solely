@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **slider**: 新增轨道/手柄定制能力：range 模式提供 `track-before` / `track` / `track-after` 三段轨道与 `handle-start` / `handle-end` 双柄 part；新增 `--slider-rail-bg`、`--slider-track-bg`、`--slider-track-before-bg`、`--slider-track-after-bg`、`--slider-handle-start-*`、`--slider-handle-end-*`、`--slider-tooltip-bg`、`--slider-tooltip-color`、`--slider-focus-ring-color`、`--slider-mark-active-color`、`--slider-rail-size`、`--slider-handle-size`、`--slider-vertical-height` 等 CSS 变量
+- **slider**: 新增 `reverse`（并自动跟随 `dir="rtl"`）反转横向方向，同步镜像轨道/手柄/刻度与拖拽、左右键语义；键盘新增 `PageUp` / `PageDown`（±10 步长）与焦点显示 Tooltip；range 支持拖动中间已选区间整体平移并保持间距
+- **slider**: 刻度增强：`marksData` 非空自动显示刻度、刻度可点击跳转、`step="marks"` 吸附最近刻度（键盘按相邻刻度跳转，PageUp/PageDown 跨 10 个刻度）、首尾刻度标签防溢出对齐
+- **slider**: `tooltipFormatter` 支持返回 DOM 节点；range 双柄新增可配置 `start-aria-label` / `end-aria-label`；接入表单关联，支持 `name`、`default-value`（数字 / 逗号分隔 / JSON 数组）、表单提交与 `formResetCallback`
+
 ### Fixed
 
 - **popconfirm**: 关闭动画期间拦截重复确认 / 取消回调，关闭态禁用点击；动画定时器与 CSS `0.3s` 对齐；`bind` 再次点击触发元素或外部点击关闭改为触发 `onCancel`

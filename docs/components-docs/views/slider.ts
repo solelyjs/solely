@@ -61,6 +61,10 @@ export class DocsSlider extends BaseElement<SliderDocData> {
         const range = this.$refs.featureRangeSlider as unknown as { value: [number, number] } | undefined;
         if (range) range.value = [20, 70];
 
+        // 三段轨道配色 demo 初始区间：避免默认 [0,0] 看不到三段颜色
+        const rangeColor = this.$refs.rangeColorSlider as unknown as { value: [number, number] } | undefined;
+        if (rangeColor) rangeColor.value = [20, 70];
+
         const fmt = this.$refs.featureFmtSlider as unknown as
             | { tooltipFormatter?: (value: number) => string }
             | undefined;

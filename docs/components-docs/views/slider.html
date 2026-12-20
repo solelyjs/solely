@@ -156,6 +156,64 @@
         </div>
     </div>
 
+    <!-- 单滑块与三段轨道配色定制 -->
+    <div class="demo-block">
+        <h3 class="demo-block-title">单滑块与三段轨道配色定制</h3>
+        <p class="demo-block-desc">
+            单滑块通过 <code>--slider-rail-bg</code>（未填充段）与 <code>--slider-track-bg</code>（已填充段）定制轨道颜色；
+            range 模式额外提供 <code>track-before</code> / <code>track</code> / <code>track-after</code> 三段轨道与
+            <code>handle-start</code> / <code>handle-end</code> 双柄 part，并支持 CSS 变量分别配色。
+        </p>
+        <div class="demo-box">
+            <div class="demo-preview" id="slider-single-color-demo" style="flex-direction: column; gap: 12px;">
+                <style>
+                    #slider-single-color-demo solely-slider {
+                        --slider-rail-bg: #e5e7eb;
+                        --slider-track-bg: #8b5cf6;
+                        --slider-handle-border: #8b5cf6;
+                        --slider-tooltip-bg: #4c1d95;
+                    }
+                </style>
+                <div class="demo-subtitle">单滑块：轨道底色 + 已填充色</div>
+                <solely-slider value="40" style="width: 320px;"></solely-slider>
+            </div>
+            <div class="demo-preview" id="slider-range-color-demo" style="flex-direction: column; gap: 12px;">
+                <style>
+                    #slider-range-color-demo solely-slider {
+                        --slider-track-before-bg: #f59e0b;
+                        --slider-track-bg: #22c55e;
+                        --slider-track-after-bg: #3b82f6;
+                        --slider-handle-start-border: #f59e0b;
+                        --slider-handle-end-border: #3b82f6;
+                        --slider-tooltip-bg: #1f2937;
+                    }
+                </style>
+                <div class="demo-subtitle">双滑块：三段轨道 + 双柄独立配色</div>
+                <solely-slider ref="rangeColorSlider" range style="width: 320px;"></solely-slider>
+            </div>
+            <div class="demo-code">
+                <pre><code><span class="code-comment">/* 单滑块：未填充段 + 已填充段 */</span>
+<span class="code-tag">solely-slider</span> {
+  <span class="code-attr">--slider-rail-bg</span>: <span class="code-value">#e5e7eb</span>;
+  <span class="code-attr">--slider-track-bg</span>: <span class="code-value">#8b5cf6</span>;
+  <span class="code-attr">--slider-handle-border</span>: <span class="code-value">#8b5cf6</span>;
+  <span class="code-attr">--slider-tooltip-bg</span>: <span class="code-value">#4c1d95</span>;
+}
+
+<span class="code-comment">/* 双滑块：三段轨道 + 双柄独立配色 */</span>
+<span class="code-tag">solely-slider</span> {
+  <span class="code-attr">--slider-track-before-bg</span>: <span class="code-value">#f59e0b</span>;
+  <span class="code-attr">--slider-track-bg</span>: <span class="code-value">#22c55e</span>;
+  <span class="code-attr">--slider-track-after-bg</span>: <span class="code-value">#3b82f6</span>;
+  <span class="code-attr">--slider-handle-start-border</span>: <span class="code-value">#f59e0b</span>;
+  <span class="code-attr">--slider-handle-end-border</span>: <span class="code-value">#3b82f6</span>;
+  <span class="code-attr">--slider-tooltip-bg</span>: <span class="code-value">#1f2937</span>;
+}
+<span class="code-comment">// range 初始值仍用 property 赋值：el.value = [20, 70]</span></code></pre>
+            </div>
+        </div>
+    </div>
+
     <!-- 事件处理 -->
     <div class="demo-block">
         <h3 class="demo-block-title">事件处理</h3>
@@ -257,8 +315,8 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 <tr>
                     <td>step</td>
                     <td>step</td>
-                    <td>步长</td>
-                    <td>number</td>
+                    <td>步长；传 <code>marks</code> 时吸附到 <code>marksData</code> 最近刻度</td>
+                    <td>number | 'marks'</td>
                     <td>1</td>
                 </tr>
                 <tr>
@@ -285,21 +343,21 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 <tr>
                     <td>—（函数，无法通过 attribute 传入）</td>
                     <td>tooltipFormatter</td>
-                    <td>Tooltip 文案与 aria-valuetext 的格式化函数（属性赋值：<code>el.tooltipFormatter = v =&gt; v + '%'</code>）</td>
-                    <td>(value: number) =&gt; string</td>
+                    <td>Tooltip 文案、内容与 aria-valuetext 的格式化函数（属性赋值：<code>el.tooltipFormatter = v =&gt; v + '%'</code>）；可返回字符串 / 数字 / DOM 节点</td>
+                    <td>(value: number) =&gt; string | number | HTMLElement</td>
                     <td>-</td>
                 </tr>
                 <tr>
                     <td>marks</td>
                     <td>marks</td>
-                    <td>是否显示刻度标记</td>
+                    <td>是否显示刻度标记；<code>marksData</code> 非空时自动显示，无需显式设置</td>
                     <td>boolean</td>
                     <td>false</td>
                 </tr>
                 <tr>
                     <td>marks-data</td>
                     <td>marksData</td>
-                    <td>刻度标记数据；HTML 属性传入 JSON 字符串（自动解析为对象），JS 属性可直接赋对象。键为刻度数值，值可为字符串 / 数字 / <code>{ label, style }</code></td>
+                    <td>刻度标记数据；HTML 属性传入 JSON 字符串（自动解析为对象），JS 属性可直接赋对象。键为刻度数值，值可为字符串 / 数字 / <code>{ label, style }</code>；刻度可点击跳转</td>
                     <td>Record&lt;string, string | number | { label?: string; style?: string }&gt;</td>
                     <td>-</td>
                 </tr>
@@ -316,6 +374,48 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                     <td>是否撑满父容器宽度</td>
                     <td>boolean</td>
                     <td>false</td>
+                </tr>
+                <tr>
+                    <td>reverse</td>
+                    <td>reverse</td>
+                    <td>是否反转横向方向（镜像轨道、手柄与左右键语义）；未设置时自动跟随 <code>dir="rtl"</code></td>
+                    <td>boolean</td>
+                    <td>false</td>
+                </tr>
+                <tr>
+                    <td>aria-label</td>
+                    <td>ariaLabel</td>
+                    <td>单滑块模式下的无障碍名称</td>
+                    <td>string</td>
+                    <td>'滑动输入条'</td>
+                </tr>
+                <tr>
+                    <td>start-aria-label</td>
+                    <td>startAriaLabel</td>
+                    <td>range 模式起始手柄的无障碍名称</td>
+                    <td>string</td>
+                    <td>'起始值'</td>
+                </tr>
+                <tr>
+                    <td>end-aria-label</td>
+                    <td>endAriaLabel</td>
+                    <td>range 模式结束手柄的无障碍名称</td>
+                    <td>string</td>
+                    <td>'结束值'</td>
+                </tr>
+                <tr>
+                    <td>name</td>
+                    <td>name</td>
+                    <td>表单字段名；设置后选中值随原生表单提交（range 模式提交两个同名条目）</td>
+                    <td>string</td>
+                    <td>''</td>
+                </tr>
+                <tr>
+                    <td>default-value</td>
+                    <td>defaultValue</td>
+                    <td>表单重置时的默认值；支持数字、逗号分隔（如 <code>"20,80"</code>）或 JSON 数组（如 <code>"[20,80]"</code>）</td>
+                    <td>string | number | number[]</td>
+                    <td>''（未设置时捕获初始 value）</td>
                 </tr>
             </tbody>
         </table>
@@ -367,8 +467,8 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 </tr>
                 <tr>
                     <td>aria-label</td>
-                    <td>当前未提供可访问名称入参（实现缺口，见审计报告），读屏依赖 <code>aria-valuetext</code> 描述数值</td>
-                    <td>—</td>
+                    <td>单滑块模式使用 <code>aria-label</code> / <code>ariaLabel</code>；range 模式每个手柄分别使用 <code>start-aria-label</code> / <code>end-aria-label</code>（默认「起始值」「结束值」）</td>
+                    <td>是</td>
                 </tr>
                 <tr>
                     <td>aria-valuenow</td>
@@ -397,12 +497,26 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 </tr>
                 <tr>
                     <td>aria-disabled</td>
-                    <td>表示禁用状态</td>
+                    <td>表示禁用状态（含祖先 <code>fieldset[disabled]</code> 级联禁用）</td>
+                    <td>是</td>
+                </tr>
+                <tr>
+                    <td>aria-required / aria-invalid</td>
+                    <td>表单关联同步写入（与 input / select 一致）</td>
                     <td>是</td>
                 </tr>
             </tbody>
         </table>
-        <p class="api-note">range 模式下轨道为 <code>role="group"</code>，两个滑块各自为 <code>role="slider"</code> 并独立维护 aria-valuenow / aria-valuetext。</p>
+        <p class="api-note">range 模式下轨道为 <code>role="group"</code>，两个滑块各自为 <code>role="slider"</code> 并独立维护 aria-label / aria-valuenow / aria-valuetext。</p>
+    </div>
+
+    <div class="api-block">
+        <h4 class="api-block-title">表单关联</h4>
+        <p class="api-block-desc">
+            设置 <code>name</code> 后 <code>solely-slider</code> 作为表单关联自定义元素参与提交：单值提交一个条目，range 模式按同名多值提交两个条目；
+            <code>formResetCallback</code> 回到 <code>default-value</code>（未设置则回到初始 value）并派发带 <code>source: 'reset'</code> 的 <code>change</code>；
+            所属 <code>fieldset</code> 禁用时会阻止交互、移出 Tab 序列并同步 <code>aria-disabled</code>，解除后恢复。
+        </p>
     </div>
 
     <div class="api-block">
@@ -417,18 +531,23 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
             <tbody>
                 <tr>
                     <td>ArrowRight / ArrowUp</td>
-                    <td>增加步长（range 模式作用于当前聚焦滑块）</td>
+                    <td>增加步长（range 模式作用于当前聚焦滑块；<code>reverse</code> / RTL 时 ArrowRight 改为减少）</td>
                 </tr>
                 <tr>
                     <td>ArrowLeft / ArrowDown</td>
-                    <td>减少步长（range 模式作用于当前聚焦滑块）</td>
+                    <td>减少步长（range 模式作用于当前聚焦滑块；<code>reverse</code> / RTL 时 ArrowLeft 改为增加）</td>
+                </tr>
+                <tr>
+                    <td>PageUp / PageDown</td>
+                    <td>增加 / 减少 10 倍步长</td>
                 </tr>
                 <tr>
                     <td>Home / End</td>
-                    <td>跳到最小 / 最大值（range 模式受另一滑块位置约束）</td>
+                    <td>普通模式跳到最小 / 最大值；<code>step="marks"</code> 时跳到首 / 尾刻度（range 模式受另一滑块位置约束）</td>
                 </tr>
             </tbody>
         </table>
+        <p class="api-note"><code>step="marks"</code> 时方向键按相邻刻度跳转，PageUp / PageDown 跨 10 个刻度，Home / End 跳到首尾刻度。</p>
     </div>
 
     <div class="api-block">
@@ -446,14 +565,14 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 <tr>
                     <td>setValue(value)</td>
                     <td>设置滑块值</td>
-                    <td>value: number</td>
+                    <td>value: number | number[]</td>
                     <td>void</td>
                 </tr>
                 <tr>
                     <td>getValue()</td>
                     <td>获取当前值</td>
                     <td>-</td>
-                    <td>number</td>
+                    <td>number | [number, number]</td>
                 </tr>
             </tbody>
         </table>
@@ -482,12 +601,32 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 </tr>
                 <tr>
                     <td>track</td>
-                    <td>已填充轨道</td>
+                    <td>已填充轨道（range 模式为两柄之间的选中段）</td>
+                    <td>&lt;div&gt;</td>
+                </tr>
+                <tr>
+                    <td>track-before</td>
+                    <td>range 模式起始手柄左侧未选中段（min → 起始手柄）</td>
+                    <td>&lt;div&gt;</td>
+                </tr>
+                <tr>
+                    <td>track-after</td>
+                    <td>range 模式结束手柄右侧未选中段（结束手柄 → max）</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
                     <td>handle</td>
-                    <td>滑块手柄</td>
+                    <td>滑块手柄（单滑块及 range 双柄通用）</td>
+                    <td>&lt;div&gt;</td>
+                </tr>
+                <tr>
+                    <td>handle-start</td>
+                    <td>range 模式起始手柄（与 <code>handle</code> 同时暴露）</td>
+                    <td>&lt;div&gt;</td>
+                </tr>
+                <tr>
+                    <td>handle-end</td>
+                    <td>range 模式结束手柄（与 <code>handle</code> 同时暴露）</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
@@ -520,20 +659,55 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
     </div>
 
     <div class="api-block">
+        <h4 class="api-block-title">CSS 变量</h4>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>变量</th>
+                    <th>说明</th>
+                    <th>默认值</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>--slider-rail-bg</td><td>轨道底色（单滑块未填充段 / range 默认段色）</td><td>var(--solely-gray-3)</td></tr>
+                <tr><td>--slider-rail-size</td><td>轨道粗细（横向高度 / 垂直宽度）</td><td>4px</td></tr>
+                <tr><td>--slider-track-bg</td><td>已填充轨道（range 中间段）颜色</td><td>var(--solely-primary)</td></tr>
+                <tr><td>--slider-track-before-bg</td><td>range 起始手柄左侧未选中段颜色</td><td>var(--slider-rail-bg)</td></tr>
+                <tr><td>--slider-track-after-bg</td><td>range 结束手柄右侧未选中段颜色</td><td>var(--slider-rail-bg)</td></tr>
+                <tr><td>--slider-mark-active-color</td><td>激活刻度圆点边框色</td><td>var(--slider-track-bg)</td></tr>
+                <tr><td>--slider-handle-size</td><td>手柄尺寸</td><td>14px</td></tr>
+                <tr><td>--slider-handle-bg / --slider-handle-border / --slider-handle-shadow</td><td>手柄（单滑块 / 默认）背景、边框、拖拽阴影</td><td>组件底色 / 主色 / 主色阴影</td></tr>
+                <tr><td>--slider-handle-start-bg / -border / -shadow</td><td>range 起始手柄独立配色（未设置时回退到 --slider-handle-*）</td><td>继承 --slider-handle-*</td></tr>
+                <tr><td>--slider-handle-end-bg / -border / -shadow</td><td>range 结束手柄独立配色（未设置时回退到 --slider-handle-*）</td><td>继承 --slider-handle-*</td></tr>
+                <tr><td>--slider-tooltip-bg / --slider-tooltip-color</td><td>Tooltip 背景与文字颜色</td><td>var(--solely-primary) / var(--solely-white)</td></tr>
+                <tr><td>--slider-focus-ring-color</td><td>键盘焦点环颜色</td><td>var(--solely-primary)</td></tr>
+                <tr><td>--slider-vertical-height</td><td>垂直模式高度</td><td>200px</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="api-block">
         <h4 class="api-block-title">类型定义</h4>
         <div class="demo-code">
             <pre><code><span class="code-comment">// 组件属性接口</span>
 <span class="code-keyword">interface</span> <span class="code-type">SliderProps</span> {
-  <span class="code-attr">value</span>?: <span class="code-type">number</span>;           <span class="code-comment">// 当前值</span>
+  <span class="code-attr">value</span>?: <span class="code-type">number</span> | <span class="code-type">number</span>[]; <span class="code-comment">// 当前值（range 为 [起始值, 结束值]）</span>
   <span class="code-attr">min</span>?: <span class="code-type">number</span>;            <span class="code-comment">// 最小值</span>
   <span class="code-attr">max</span>?: <span class="code-type">number</span>;            <span class="code-comment">// 最大值</span>
-  <span class="code-attr">step</span>?: <span class="code-type">number</span>;           <span class="code-comment">// 步长</span>
+  <span class="code-attr">step</span>?: <span class="code-type">number</span> | <span class="code-value">'marks'</span>;  <span class="code-comment">// 步长，或吸附到最近刻度</span>
   <span class="code-attr">disabled</span>?: <span class="code-type">boolean</span>;     <span class="code-comment">// 是否禁用</span>
   <span class="code-attr">tooltipVisible</span>?: <span class="code-type">boolean</span>; <span class="code-comment">// 是否显示 Tooltip</span>
+  <span class="code-attr">range</span>?: <span class="code-type">boolean</span>;       <span class="code-comment">// 是否双滑块范围选择</span>
   <span class="code-attr">marks</span>?: <span class="code-type">boolean</span>;        <span class="code-comment">// 是否显示刻度标记</span>
   <span class="code-attr">marksData</span>?: <span class="code-type">Record</span>&lt;<span class="code-type">string</span>, <span class="code-type">string</span> | <span class="code-type">number</span> | { <span class="code-attr">label</span>?: <span class="code-type">string</span>; <span class="code-attr">style</span>?: <span class="code-type">string</span> }&gt;; <span class="code-comment">// 刻度标记数据；HTML 属性以 JSON 字符串传入</span>
   <span class="code-attr">vertical</span>?: <span class="code-type">boolean</span>;     <span class="code-comment">// 是否垂直模式</span>
   <span class="code-attr">block</span>?: <span class="code-type">boolean</span>;        <span class="code-comment">// 是否撑满父容器宽度</span>
+  <span class="code-attr">reverse</span>?: <span class="code-type">boolean</span>;      <span class="code-comment">// 是否反转横向方向（默认跟随 dir="rtl"）</span>
+  <span class="code-attr">ariaLabel</span>?: <span class="code-type">string</span>;     <span class="code-comment">// 单滑块无障碍名称</span>
+  <span class="code-attr">startAriaLabel</span>?: <span class="code-type">string</span>; <span class="code-comment">// range 起始手柄无障碍名称</span>
+  <span class="code-attr">endAriaLabel</span>?: <span class="code-type">string</span>;  <span class="code-comment">// range 结束手柄无障碍名称</span>
+  <span class="code-attr">name</span>?: <span class="code-type">string</span>;        <span class="code-comment">// 表单字段名</span>
+  <span class="code-attr">defaultValue</span>?: <span class="code-type">string</span> | <span class="code-type">number</span> | <span class="code-type">number</span>[]; <span class="code-comment">// 表单重置默认值</span>
 }</code></pre>
         </div>
     </div>
