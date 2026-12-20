@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-20
+
 ### Added
 
 - **slider**: 新增轨道/手柄定制能力：range 模式提供 `track-before` / `track` / `track-after` 三段轨道与 `handle-start` / `handle-end` 双柄 part；新增 `--slider-rail-bg`、`--slider-track-bg`、`--slider-track-before-bg`、`--slider-track-after-bg`、`--slider-handle-start-*`、`--slider-handle-end-*`、`--slider-tooltip-bg`、`--slider-tooltip-color`、`--slider-focus-ring-color`、`--slider-mark-active-color`、`--slider-rail-size`、`--slider-handle-size`、`--slider-vertical-height` 等 CSS 变量
@@ -1161,7 +1163,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/solelyjs/solely/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/solelyjs/solely/compare/v0.8.3...v0.9.0
 [0.8.3]: https://github.com/solelyjs/solely/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/solelyjs/solely/compare/v0.8.1...v0.8.2
