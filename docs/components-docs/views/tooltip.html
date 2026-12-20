@@ -225,10 +225,10 @@ customContent.<span class="code-attr">innerHTML</span> = <span class="code-value
     <span class="code-attr">border-radius</span>: <span class="code-value">8px</span>;
     <span class="code-attr">box-shadow</span>: <span class="code-value">0 4px 12px rgba(102, 126, 234, 0.4)</span>;
   }
-  .custom-tooltip-style .tooltip__arrow {
+  .custom-tooltip-style .solely-tooltip__arrow {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
   }
-  .custom-tooltip-style .tooltip__content {
+  .custom-tooltip-style .solely-tooltip__content {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
   }
@@ -585,6 +585,12 @@ Tooltip.bind(root.querySelector('button'), { content: '跨 shadow 边界的提�
                     <td>-</td>
                 </tr>
                 <tr>
+                    <td>cloneElement</td>
+                    <td>是否克隆传入的 HTMLElement 内容（<code>content</code>），设为 <code>false</code> 时直接移动原节点</td>
+                    <td>boolean</td>
+                    <td>true</td>
+                </tr>
+                <tr>
                     <td>onVisibleChange</td>
                     <td>显示隐藏回调</td>
                     <td>(visible: boolean) => void</td>
@@ -610,17 +616,17 @@ Tooltip.bind(root.querySelector('button'), { content: '跨 shadow 边界的提�
             </thead>
             <tbody>
                 <tr>
-                    <td>tooltip</td>
+                    <td>solely-tooltip</td>
                     <td>Tooltip 气泡框主体</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>tooltip__content</td>
+                    <td>solely-tooltip__content</td>
                     <td>提示文本内容区</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>tooltip__arrow</td>
+                    <td>solely-tooltip__arrow</td>
                     <td>气泡框箭头</td>
                     <td>&lt;div&gt;</td>
                 </tr>

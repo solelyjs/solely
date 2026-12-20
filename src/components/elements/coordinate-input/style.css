@@ -235,7 +235,7 @@
   border: 1px solid var(--solely-border-color);
   border-top: none;
   border-radius: 0 0 var(--solely-border-radius-md) var(--solely-border-radius-md);
-  box-shadow: var(--solely-shadow-2);
+  box-shadow: var(--solely-shadow-md);
   z-index: var(--solely-z-index-dropdown);
   overflow: hidden;
 }

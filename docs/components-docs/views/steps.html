@@ -319,25 +319,20 @@ steps.addEventListener(<span class="code-value">'change'</span>, (e) => {
                         border-radius: 8px;
                         padding: 16px;
                     }
-                    #steps-part-demo solely-steps::part(step-icon) {
+                    #steps-part-demo solely-steps::part(icon) {
                         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
                         color: #fff;
                         box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
                         border: none;
                     }
-                    #steps-part-demo solely-steps::part(step-icon-active) {
-                        background: linear-gradient(135deg, #1890ff 0%, #36cfc9 100%);
-                        transform: scale(1.1);
-                        box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
-                    }
-                    #steps-part-demo solely-steps::part(step-title) {
+                    #steps-part-demo solely-steps::part(title) {
                         color: #262626;
                         font-weight: 600;
                     }
-                    #steps-part-demo solely-steps::part(step-description) {
+                    #steps-part-demo solely-steps::part(description) {
                         color: #595959;
                     }
-                    #steps-part-demo solely-steps::part(step-line) {
+                    #steps-part-demo solely-steps::part(tail) {
                         background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
                         height: 3px;
                     }
@@ -355,17 +350,13 @@ steps.addEventListener(<span class="code-value">'change'</span>, (e) => {
     <span class="code-attr">border-radius</span>: <span class="code-value">8px</span>;
     <span class="code-attr">padding</span>: <span class="code-value">16px</span>;
   }
-  <span class="code-tag">solely-steps</span>::part(<span class="code-attr">step-icon</span>) {
+  <span class="code-tag">solely-steps</span>::part(<span class="code-attr">icon</span>) {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">box-shadow</span>: <span class="code-value">0 2px 8px rgba(102, 126, 234, 0.4)</span>;
     <span class="code-attr">border</span>: <span class="code-value">none</span>;
   }
-  <span class="code-tag">solely-steps</span>::part(<span class="code-attr">step-icon-active</span>) {
-    <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #1890ff 0%, #36cfc9 100%)</span>;
-    <span class="code-attr">transform</span>: <span class="code-value">scale(1.1)</span>;
-  }
-  <span class="code-tag">solely-steps</span>::part(<span class="code-attr">step-line</span>) {
+  <span class="code-tag">solely-steps</span>::part(<span class="code-attr">tail</span>) {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(90deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">height</span>: <span class="code-value">3px</span>;
   }

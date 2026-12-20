@@ -232,14 +232,14 @@ instance.<span class="code-attr">update</span>({
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">border</span>: <span class="code-value">none</span>;
   }
-  .custom-message-style .message__icon {
+  .custom-message-style .solely-message__icon {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
   }
-  .custom-message-style .message__text {
+  .custom-message-style .solely-message__text {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
   }
-  .custom-message-style .message__close {
+  .custom-message-style .solely-message__close {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">opacity</span>: <span class="code-value">0.8</span>;
   }
@@ -561,37 +561,42 @@ customContent.<span class="code-attr">innerHTML</span> = <span class="code-value
             </thead>
             <tbody>
                 <tr>
-                    <td>message-container</td>
+                    <td>solely-message-container</td>
                     <td>消息容器</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>message</td>
+                    <td>solely-message</td>
                     <td>单个消息项</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>message__icon</td>
+                    <td>solely-message__header</td>
+                    <td>标题行容器（图标 / 主文本 / 关闭按钮同行）</td>
+                    <td>&lt;div&gt;</td>
+                </tr>
+                <tr>
+                    <td>solely-message__icon</td>
                     <td>消息图标</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>message__content</td>
-                    <td>内容包装器</td>
+                    <td>solely-message__content</td>
+                    <td>主文本内容区（仅包裹主文本）</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>message__text</td>
+                    <td>solely-message__text</td>
                     <td>主文本</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>message__description</td>
+                    <td>solely-message__description</td>
                     <td>描述文本</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>message__close</td>
+                    <td>solely-message__close</td>
                     <td>关闭按钮</td>
                     <td>&lt;button&gt;</td>
                 </tr>

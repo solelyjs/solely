@@ -266,34 +266,30 @@
 
 <span class="code-comment">&lt;!-- CSS：通过普通类选择器自定义样式 --&gt;</span>
 <span class="code-bracket">&lt;</span><span class="code-tag">style</span><span class="code-bracket">&gt;</span>
-  .custom-modal-style .modal__mask {
-    <span class="code-attr">background</span>: <span class="code-value">rgba(102, 126, 234, 0.2)</span>;
-    <span class="code-attr">backdrop-filter</span>: <span class="code-value">blur(4px)</span>;
-  }
-  .custom-modal-style .modal__wrap {
+  .custom-modal-style {
     <span class="code-attr">border-radius</span>: <span class="code-value">16px</span>;
     <span class="code-attr">box-shadow</span>: <span class="code-value">0 24px 48px rgba(0, 0, 0, 0.15)</span>;
     <span class="code-attr">overflow</span>: <span class="code-value">hidden</span>;
   }
-  .custom-modal-style .modal__header {
+  .custom-modal-style .solely-modal__header {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">border-bottom</span>: <span class="code-value">none</span>;
     <span class="code-attr">padding</span>: <span class="code-value">16px 24px</span>;
   }
-  .custom-modal-style .modal__title {
+  .custom-modal-style .solely-modal__title {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
   }
-  .custom-modal-style .modal__close {
+  .custom-modal-style .solely-modal__close {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">opacity</span>: <span class="code-value">0.8</span>;
   }
-  .custom-modal-style .modal__body {
+  .custom-modal-style .solely-modal__body {
     <span class="code-attr">background</span>: <span class="code-value">#fafafa</span>;
     <span class="code-attr">padding</span>: <span class="code-value">24px</span>;
   }
-  .custom-modal-style .modal__footer {
+  .custom-modal-style .solely-modal__footer {
     <span class="code-attr">background</span>: <span class="code-value">#fafafa</span>;
     <span class="code-attr">border-top</span>: <span class="code-value">1px solid #e8e8e8</span>;
     <span class="code-attr">padding</span>: <span class="code-value">12px 24px</span>;
@@ -704,57 +700,52 @@ content.<span class="code-attr">textContent</span> = <span class="code-value">'�
             </thead>
             <tbody>
                 <tr>
-                    <td>modal-wrap</td>
+                    <td>solely-modal-wrap</td>
                     <td>模态框外层容器</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal-mask</td>
+                    <td>solely-modal-mask</td>
                     <td>遮罩层</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal</td>
+                    <td>solely-modal</td>
                     <td>模态框面板</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__header</td>
+                    <td>solely-modal__header</td>
                     <td>头部区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__title</td>
+                    <td>solely-modal__title</td>
                     <td>标题</td>
                     <td>&lt;h3&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__close</td>
+                    <td>solely-modal__close</td>
                     <td>关闭按钮</td>
                     <td>&lt;button&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__body</td>
+                    <td>solely-modal__body</td>
                     <td>内容区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__content-wrapper</td>
-                    <td>内容包装器</td>
-                    <td>&lt;div&gt;</td>
-                </tr>
-                <tr>
-                    <td>modal__icon</td>
-                    <td>类型图标</td>
+                    <td>solely-modal__icon</td>
+                    <td>类型图标（位于头部标题行）</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__content</td>
+                    <td>solely-modal__content</td>
                     <td>内容文本</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>modal__footer</td>
+                    <td>solely-modal__footer</td>
                     <td>底部按钮区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>

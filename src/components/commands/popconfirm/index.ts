@@ -202,8 +202,9 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
     // icon="" 明确表示不要图标；showIcon=false 优先级最高
     const showIcon = options.showIcon !== false;
     const iconSource = options.icon ?? (() => createStatusIcon('warning'));
+    let icon: HTMLElement | null = null;
     if (showIcon && iconSource !== '') {
-        const icon = createElement('span', { className: 'solely-popconfirm__icon' });
+        icon = createElement('span', { className: 'solely-popconfirm__icon' });
         if (typeof iconSource === 'string') {
             icon.textContent = iconSource;
         } else if (typeof iconSource === 'function') {
@@ -211,25 +212,45 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
         } else if (iconSource instanceof Element) {
             icon.appendChild(iconSource.cloneNode(true));
         }
-        content.appendChild(icon);
     }
 
-    const textWrapper = createElement('div', { className: 'solely-popconfirm__text' });
-
-    const title = createElement('div', {
-        className: 'solely-popconfirm__title',
-        attrs: { id: titleId },
-    });
-    appendContent(title, options.title, shouldClone);
-    textWrapper.appendChild(title);
-
-    if (options.description) {
+    const createDescription = (): HTMLElement => {
         const description = createElement('div', {
             className: 'solely-popconfirm__description',
             attrs: { id: descriptionId },
         });
         appendContent(description, options.description, shouldClone);
-        textWrapper.appendChild(description);
+        return description;
+    };
+
+    // 图标归属标题行：只与标题同行对齐，描述另起整行，
+    // 避免描述被图标缩进形成悬挂缩进、以及图标悬在两段文字之间的孤立感
+    if (hasTitle) {
+        const header = createElement('div', { className: 'solely-popconfirm__header' });
+        if (icon) header.appendChild(icon);
+
+        const title = createElement('div', {
+            className: 'solely-popconfirm__title',
+            attrs: { id: titleId },
+        });
+        appendContent(title, options.title, shouldClone);
+        header.appendChild(title);
+        content.appendChild(header);
+
+        if (hasDescription) content.appendChild(createDescription());
+    } else if (hasDescription) {
+        // 无标题时图标与描述同行，避免图标单独占一行
+        const header = createElement('div', {
+            className: 'solely-popconfirm__header solely-popconfirm__header--description-only',
+        });
+        if (icon) header.appendChild(icon);
+        header.appendChild(createDescription());
+        content.appendChild(header);
+    } else if (icon) {
+        // 标题与描述都为空时仍保留图标，避免调用方显式传入 icon 却被静默丢弃
+        const header = createElement('div', { className: 'solely-popconfirm__header' });
+        header.appendChild(icon);
+        content.appendChild(header);
     }
 
     // 异步确认失败时展示于气泡内，保持浮层打开
@@ -238,9 +259,7 @@ function show(target: HTMLElement, options: PopconfirmOptions, closeOnOutside = 
         attrs: { role: 'alert' },
     });
     errorEl.hidden = true;
-    textWrapper.appendChild(errorEl);
-
-    content.appendChild(textWrapper);
+    content.appendChild(errorEl);
 
     const buttons = createElement('div', { className: 'solely-popconfirm__buttons' });
 

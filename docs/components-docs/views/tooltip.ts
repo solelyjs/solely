@@ -245,10 +245,10 @@ export class DocsTooltip extends BaseElement<DocsData> {
                 border-radius: 8px !important;
                 box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
             }
-            .custom-tooltip-style .tooltip__arrow {
+            .custom-tooltip-style .solely-tooltip__arrow {
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
             }
-            .custom-tooltip-style .tooltip__content {
+            .custom-tooltip-style .solely-tooltip__content {
                 color: #fff !important;
                 font-weight: 600 !important;
             }

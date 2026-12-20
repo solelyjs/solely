@@ -35,19 +35,19 @@ export class DocsModal extends BaseElement<DocsData> {
                 box-shadow: 0 24px 48px rgba(0,0,0,0.15) !important;
                 overflow: hidden !important;
             }
-            .custom-modal-style .modal__header {
+            .custom-modal-style .solely-modal__header {
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
                 color: #fff !important;
                 border-bottom: none !important;
                 padding: 16px 24px !important;
             }
-            .custom-modal-style .modal__title { color: #fff !important; font-weight: 600 !important; }
-            .custom-modal-style .modal__close { color: #fff !important; opacity: 0.8 !important; }
-            .custom-modal-style .modal__body {
+            .custom-modal-style .solely-modal__title { color: #fff !important; font-weight: 600 !important; }
+            .custom-modal-style .solely-modal__close { color: #fff !important; opacity: 0.8 !important; }
+            .custom-modal-style .solely-modal__body {
                 background: #fafafa !important;
                 padding: 24px !important;
             }
-            .custom-modal-style .modal__footer {
+            .custom-modal-style .solely-modal__footer {
                 background: #fafafa !important;
                 border-top: 1px solid #e8e8e8 !important;
                 padding: 12px 24px !important;
@@ -298,7 +298,7 @@ export class DocsModal extends BaseElement<DocsData> {
                     <span style="color: var(--solely-primary);">★</span>
                     <span>支持自定义 HTML 内容</span>
                 </div>
-                <div style="padding: 12px; background: var(--solely-bg-color-secondary); border-radius: 4px;">
+                <div style="padding: 12px; background: var(--solely-bg-color-light); border-radius: 4px;">
                     <code>content</code> 参数支持传入 HTMLElement
                 </div>
             </div>
@@ -329,14 +329,14 @@ export class DocsModal extends BaseElement<DocsData> {
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <span style="display: inline-flex; align-items: center; gap: 4px;
-                    padding: 4px 8px; background: var(--solely-bg-color-secondary);
+                    padding: 4px 8px; background: var(--solely-bg-color-light);
                     border-radius: 4px; font-size: 12px;">
                         <span style="width: 6px; height: 6px;
                         background: var(--solely-success); border-radius: 50%;"></span>
                         已同步
                     </span>
                     <span style="display: inline-flex; align-items: center; gap: 4px;
-                    padding: 4px 8px; background: var(--solely-bg-color-secondary);
+                    padding: 4px 8px; background: var(--solely-bg-color-light);
                     border-radius: 4px; font-size: 12px;">
                         <span style="width: 6px; height: 6px;
                         background: var(--solely-primary); border-radius: 50%;"></span>

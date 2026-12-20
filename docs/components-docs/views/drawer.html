@@ -212,29 +212,25 @@ drawer.<span class="code-attr">update</span>({
 
 <span class="code-comment">&lt;!-- CSS：通过普通类选择器自定义样式 --&gt;</span>
 <span class="code-bracket">&lt;</span><span class="code-tag">style</span><span class="code-bracket">&gt;</span>
-  .custom-drawer-style .drawer__mask {
-    <span class="code-attr">background</span>: <span class="code-value">rgba(102, 126, 234, 0.2)</span>;
-    <span class="code-attr">backdrop-filter</span>: <span class="code-value">blur(4px)</span>;
-  }
-  .custom-drawer-style .drawer__panel {
+  .custom-drawer-style {
     <span class="code-attr">border-radius</span>: <span class="code-value">16px 0 0 16px</span>;
     <span class="code-attr">box-shadow</span>: <span class="code-value">-8px 0 32px rgba(0, 0, 0, 0.15)</span>;
   }
-  .custom-drawer-style .drawer__header {
+  .custom-drawer-style .solely-drawer__header {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">border-bottom</span>: <span class="code-value">none</span>;
     <span class="code-attr">padding</span>: <span class="code-value">16px 24px</span>;
   }
-  .custom-drawer-style .drawer__title {
+  .custom-drawer-style .solely-drawer__title {
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
     <span class="code-attr">font-size</span>: <span class="code-value">18px</span>;
   }
-  .custom-drawer-style .drawer__close {
+  .custom-drawer-style .solely-drawer__close {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">opacity</span>: <span class="code-value">0.8</span>;
   }
-  .custom-drawer-style .drawer__body {
+  .custom-drawer-style .solely-drawer__body {
     <span class="code-attr">background</span>: <span class="code-value">#fafafa</span>;
     <span class="code-attr">padding</span>: <span class="code-value">24px</span>;
   }
@@ -493,37 +489,37 @@ customContent.<span class="code-attr">innerHTML</span> = <span class="code-value
             </thead>
             <tbody>
                 <tr>
-                    <td>drawer-wrap</td>
+                    <td>solely-drawer-wrap</td>
                     <td>抽屉外层容器</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer-mask</td>
+                    <td>solely-drawer-mask</td>
                     <td>遮罩层</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer</td>
+                    <td>solely-drawer</td>
                     <td>抽屉面板</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer__header</td>
+                    <td>solely-drawer__header</td>
                     <td>头部区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer__title</td>
+                    <td>solely-drawer__title</td>
                     <td>标题</td>
                     <td>&lt;h3&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer__close</td>
+                    <td>solely-drawer__close</td>
                     <td>关闭按钮</td>
                     <td>&lt;button&gt;</td>
                 </tr>
                 <tr>
-                    <td>drawer__body</td>
+                    <td>solely-drawer__body</td>
                     <td>内容区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>

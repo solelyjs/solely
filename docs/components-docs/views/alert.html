@@ -357,6 +357,51 @@
     </div>
 
     <div class="api-block">
+        <h4 class="api-block-title">CSS Part</h4>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>Part 名称</th>
+                    <th>说明</th>
+                    <th>对应元素</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>base</td>
+                    <td>提示根容器</td>
+                    <td>.alert</td>
+                </tr>
+                <tr>
+                    <td>icon</td>
+                    <td>状态图标区域</td>
+                    <td>.alert__icon</td>
+                </tr>
+                <tr>
+                    <td>content</td>
+                    <td>内容包裹器（message / description / 默认插槽）</td>
+                    <td>.alert__content</td>
+                </tr>
+                <tr>
+                    <td>message</td>
+                    <td>主消息文本</td>
+                    <td>.alert__message</td>
+                </tr>
+                <tr>
+                    <td>description</td>
+                    <td>辅助描述文本</td>
+                    <td>.alert__description</td>
+                </tr>
+                <tr>
+                    <td>close</td>
+                    <td>关闭按钮</td>
+                    <td>.alert__close</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="api-block">
         <h4 class="api-block-title">类型定义</h4>
         <div class="demo-code">
             <pre><code><span class="code-keyword">type</span> <span class="code-type">AlertType</span> = <span class="code-value">'info'</span> | <span class="code-value">'success'</span> | <span class="code-value">'warning'</span> | <span class="code-value">'error'</span>;

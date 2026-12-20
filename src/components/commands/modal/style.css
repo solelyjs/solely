@@ -69,16 +69,22 @@
   padding: var(--solely-spacing-lg) var(--solely-spacing-xl);
   border-bottom: 1px solid var(--solely-border-color-split);
   display: flex;
-  align-items: center;
+  /* 顶部对齐标题首行：标题换行时图标与关闭按钮仍停留在首行，不居中于整段 */
+  align-items: flex-start;
+  gap: var(--solely-spacing-sm);
   justify-content: space-between;
 }
 
 .solely-modal__title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: var(--solely-font-size-lg);
   font-weight: 500;
   color: var(--solely-text-primary);
   line-height: var(--solely-line-height-lg);
+  /* 长标题 / 长 URL 等不可断词内容强制折行，避免溢出覆盖关闭按钮 */
+  overflow-wrap: anywhere;
 }
 
 /* 线性图标：关闭按钮与元素组件共用同一套绘制方式 */
@@ -97,6 +103,8 @@
 .solely-modal__close {
   width: var(--solely-height-sm);
   height: var(--solely-height-sm);
+  /* 与标题首行居中对齐：抵消 24px 按钮与标题行高的差值 */
+  margin-top: calc((var(--solely-font-size-lg) * var(--solely-line-height-lg) - var(--solely-height-sm)) / 2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -134,13 +142,6 @@
   color: var(--solely-text-secondary);
 }
 
-/* 内容包装器 */
-.solely-modal__content-wrapper {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--solely-spacing-sm);
-}
-
 .solely-modal__content {
   width: 100%;
 }
@@ -167,8 +168,10 @@
   justify-content: center;
   width: var(--solely-height-sm);
   height: var(--solely-height-sm);
+  /* 与标题首行居中对齐：抵消 24px 图标与标题行高的差值 */
+  margin-top: calc((var(--solely-font-size-lg) * var(--solely-line-height-lg) - var(--solely-height-sm)) / 2);
+  flex-shrink: 0;
   border-radius: var(--solely-border-radius-circle);
-  margin-right: var(--solely-spacing-sm);
   font-size: var(--solely-font-size-md);
 }
 

@@ -162,31 +162,31 @@ instance.<span class="code-attr">destroy</span>();</code></pre>
 
 <span class="code-comment">&lt;!-- CSS：通过普通类选择器自定义样式 --&gt;</span>
 <span class="code-bracket">&lt;</span><span class="code-tag">style</span><span class="code-bracket">&gt;</span>
-  .custom-popconfirm-style .popconfirm__panel {
+  .custom-popconfirm-style {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">border-radius</span>: <span class="code-value">8px</span>;
     <span class="code-attr">box-shadow</span>: <span class="code-value">0 4px 12px rgba(102, 126, 234, 0.4)</span>;
     <span class="code-attr">border</span>: <span class="code-value">none</span>;
   }
-  .custom-popconfirm-style .popconfirm__arrow {
+  .custom-popconfirm-style .solely-popconfirm__arrow {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(135deg, #667eea 0%, #764ba2 100%)</span>;
   }
-  .custom-popconfirm-style .popconfirm__title {
+  .custom-popconfirm-style .solely-popconfirm__title {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
   }
-  .custom-popconfirm-style .popconfirm__description {
+  .custom-popconfirm-style .solely-popconfirm__description {
     <span class="code-attr">color</span>: <span class="code-value">rgba(255, 255, 255, 0.9)</span>;
   }
-  .custom-popconfirm-style .popconfirm__icon {
+  .custom-popconfirm-style .solely-popconfirm__icon {
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
   }
-  .custom-popconfirm-style .popconfirm__ok-btn {
+  .custom-popconfirm-style .solely-popconfirm__btn--ok {
     <span class="code-attr">background</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">color</span>: <span class="code-value">#764ba2</span>;
     <span class="code-attr">border</span>: <span class="code-value">none</span>;
   }
-  .custom-popconfirm-style .popconfirm__cancel-btn {
+  .custom-popconfirm-style .solely-popconfirm__btn--cancel {
     <span class="code-attr">background</span>: <span class="code-value">rgba(255, 255, 255, 0.2)</span>;
     <span class="code-attr">color</span>: <span class="code-value">#fff</span>;
     <span class="code-attr">border</span>: <span class="code-value">none</span>;
@@ -491,57 +491,57 @@ customDesc.<span class="code-attr">innerHTML</span> = <span class="code-value">`
             </thead>
             <tbody>
                 <tr>
-                    <td>popconfirm-overlay</td>
+                    <td>solely-popconfirm-overlay</td>
                     <td>气泡确认框外层容器</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm</td>
+                    <td>solely-popconfirm</td>
                     <td>气泡确认框面板</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__content</td>
+                    <td>solely-popconfirm__content</td>
                     <td>内容区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__icon</td>
+                    <td>solely-popconfirm__icon</td>
                     <td>警告图标</td>
                     <td>&lt;span&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__text</td>
-                    <td>文本包装器</td>
+                    <td>solely-popconfirm__header</td>
+                    <td>标题行容器（图标与标题同行）</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__title</td>
+                    <td>solely-popconfirm__title</td>
                     <td>标题</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__description</td>
+                    <td>solely-popconfirm__description</td>
                     <td>描述文本</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__buttons</td>
+                    <td>solely-popconfirm__buttons</td>
                     <td>按钮区域</td>
                     <td>&lt;div&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__btn--cancel</td>
+                    <td>solely-popconfirm__btn--cancel</td>
                     <td>取消按钮</td>
                     <td>&lt;button&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__btn--ok</td>
+                    <td>solely-popconfirm__btn--ok</td>
                     <td>确认按钮</td>
                     <td>&lt;button&gt;</td>
                 </tr>
                 <tr>
-                    <td>popconfirm__arrow</td>
+                    <td>solely-popconfirm__arrow</td>
                     <td>箭头</td>
                     <td>&lt;div&gt;</td>
                 </tr>

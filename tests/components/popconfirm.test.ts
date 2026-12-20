@@ -247,4 +247,44 @@ describe('Popconfirm command component', () => {
         expect(okBtn.disabled).toBe(false);
         expect(okBtn.classList.contains('is-loading')).toBe(false);
     });
+
+    it('should keep icon tied to title row across title/description combinations', () => {
+        // 仅标题：图标与标题同行，无描述
+        const t1 = createTarget();
+        Popconfirm.show(t1, { title: '仅标题' });
+        let content = document.querySelector('.solely-popconfirm__content') as HTMLElement;
+        let header = content.querySelector('.solely-popconfirm__header') as HTMLElement;
+        expect(header.querySelector('.solely-popconfirm__icon')).not.toBeNull();
+        expect(header.querySelector('.solely-popconfirm__title')?.textContent).toBe('仅标题');
+        expect(content.querySelector('.solely-popconfirm__description')).toBeNull();
+
+        // 标题 + 描述：描述独立于标题行，直接挂在 content 下占满整行
+        const t2 = createTarget();
+        Popconfirm.show(t2, { title: '标题', description: '描述' });
+        content = document.querySelector('.solely-popconfirm__content') as HTMLElement;
+        header = content.querySelector('.solely-popconfirm__header') as HTMLElement;
+        const desc = content.querySelector('.solely-popconfirm__description') as HTMLElement;
+        expect(desc.parentElement).toBe(content);
+        expect(header.contains(desc)).toBe(false);
+        expect(header.querySelector('.solely-popconfirm__icon')).not.toBeNull();
+        expect(header.querySelector('.solely-popconfirm__title')?.textContent).toBe('标题');
+
+        // 仅描述：图标与描述同行，使用 --description-only 修饰符
+        const t3 = createTarget();
+        Popconfirm.show(t3, { description: '仅描述' });
+        content = document.querySelector('.solely-popconfirm__content') as HTMLElement;
+        header = content.querySelector('.solely-popconfirm__header') as HTMLElement;
+        expect(header.classList.contains('solely-popconfirm__header--description-only')).toBe(true);
+        expect(header.querySelector('.solely-popconfirm__title')).toBeNull();
+        expect(header.querySelector('.solely-popconfirm__icon')).not.toBeNull();
+        expect(header.querySelector('.solely-popconfirm__description')?.textContent).toBe('仅描述');
+
+        // 标题与描述均为空：显式传入的图标仍保留，不被静默丢弃
+        const t4 = createTarget();
+        Popconfirm.show(t4, { icon: '★' });
+        content = document.querySelector('.solely-popconfirm__content') as HTMLElement;
+        header = content.querySelector('.solely-popconfirm__header') as HTMLElement;
+        expect(header.querySelector('.solely-popconfirm__icon')?.textContent).toBe('★');
+        expect(content.querySelector('.solely-popconfirm__title')).toBeNull();
+    });
 });

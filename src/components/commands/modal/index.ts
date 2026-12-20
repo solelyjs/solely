@@ -233,6 +233,25 @@ function open(options: ModalOptions): ModalInstance {
 
     const header = createElement('div', { className: 'solely-modal__header' });
 
+    // 根据 showIcon 决定是否显示图标，默认为 true
+    // icon="" 明确表示不要图标；showIcon=false 优先级最高
+    // 图标归属标题行：与标题同行放在头部，正文区域不再被图标占掉左侧一列
+    const showIcon = options.showIcon !== false;
+    const iconSource = options.icon ?? ICON_MAP[type];
+    if (showIcon && iconSource !== '') {
+        const icon = createElement('span', {
+            className: `solely-modal__icon solely-modal__icon--${type}`,
+        });
+        if (typeof iconSource === 'string') {
+            icon.textContent = iconSource;
+        } else if (typeof iconSource === 'function') {
+            icon.appendChild(iconSource());
+        } else if (iconSource instanceof Element) {
+            icon.appendChild(iconSource.cloneNode(true));
+        }
+        header.appendChild(icon);
+    }
+
     const title = createElement('h3', {
         className: 'solely-modal__title',
         attrs: { id: titleId },
@@ -266,26 +285,6 @@ function open(options: ModalOptions): ModalInstance {
 
     const body = createElement('div', { className: 'solely-modal__body' });
 
-    const contentWrapper = createElement('div', { className: 'solely-modal__content-wrapper' });
-
-    // 根据 showIcon 决定是否显示图标，默认为 true
-    // icon="" 明确表示不要图标；showIcon=false 优先级最高
-    const showIcon = options.showIcon !== false;
-    const iconSource = options.icon ?? ICON_MAP[type];
-    if (showIcon && iconSource !== '') {
-        const icon = createElement('span', {
-            className: `solely-modal__icon solely-modal__icon--${type}`,
-        });
-        if (typeof iconSource === 'string') {
-            icon.textContent = iconSource;
-        } else if (typeof iconSource === 'function') {
-            icon.appendChild(iconSource());
-        } else if (iconSource instanceof Element) {
-            icon.appendChild(iconSource.cloneNode(true));
-        }
-        contentWrapper.appendChild(icon);
-    }
-
     const content = createElement('div', { className: 'solely-modal__content' });
 
     // 支持字符串和 DOM 元素作为内容
@@ -297,8 +296,7 @@ function open(options: ModalOptions): ModalInstance {
         content.appendChild(shouldClone ? options.content.cloneNode(true) : options.content);
     }
 
-    contentWrapper.appendChild(content);
-    body.appendChild(contentWrapper);
+    body.appendChild(content);
     modal.appendChild(body);
 
     const footer = createElement('div', { className: 'solely-modal__footer' });

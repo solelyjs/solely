@@ -34,23 +34,23 @@ export class DocsPopconfirm extends BaseElement<DocsData> {
                 box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
                 border: none !important;
             }
-            .custom-popconfirm-style .popconfirm__arrow {
+            .custom-popconfirm-style .solely-popconfirm__arrow {
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
             }
-            .custom-popconfirm-style .popconfirm__title {
+            .custom-popconfirm-style .solely-popconfirm__title {
                 color: #fff !important;
                 font-weight: 600 !important;
             }
-            .custom-popconfirm-style .popconfirm__description {
+            .custom-popconfirm-style .solely-popconfirm__description {
                 color: rgba(255,255,255,0.9) !important;
             }
-            .custom-popconfirm-style .popconfirm__icon { color: #fff !important; }
-            .custom-popconfirm-style .popconfirm__btn--ok {
+            .custom-popconfirm-style .solely-popconfirm__icon { color: #fff !important; }
+            .custom-popconfirm-style .solely-popconfirm__btn--ok {
                 background: #fff !important;
                 color: #764ba2 !important;
                 border: none !important;
             }
-            .custom-popconfirm-style .popconfirm__btn--cancel {
+            .custom-popconfirm-style .solely-popconfirm__btn--cancel {
                 background: rgba(255,255,255,0.2) !important;
                 color: #fff !important;
                 border: none !important;

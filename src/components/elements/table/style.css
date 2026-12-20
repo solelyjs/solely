@@ -238,7 +238,7 @@
 .table__head-content {
   display: inline-flex;
   align-items: center;
-  gap: var(--solely-spacing-xxs, 4px);
+  gap: var(--solely-spacing-xs);
 }
 
 .table__sort-icon {

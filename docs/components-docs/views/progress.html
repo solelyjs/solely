@@ -164,7 +164,7 @@ increaseBtn.<span class="code-method">addEventListener</span>(<span class="code-
                         border-radius: 100px;
                         overflow: hidden;
                     }
-                    #progress-part-demo solely-progress::part(bar) {
+                    #progress-part-demo solely-progress::part(inner) {
                         background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
                         border-radius: 100px;
                         transition: width 0.4s ease;
@@ -178,7 +178,7 @@ increaseBtn.<span class="code-method">addEventListener</span>(<span class="code-
                         stroke: #f0f0f0;
                         stroke-width: 8;
                     }
-                    #progress-part-demo solely-progress[type='circle']::part(circle-bar) {
+                    #progress-part-demo solely-progress[type='circle']::part(circle-path) {
                         stroke: url(#gradient);
                         stroke-width: 8;
                         stroke-linecap: round;
@@ -206,7 +206,7 @@ increaseBtn.<span class="code-method">addEventListener</span>(<span class="code-
     <span class="code-attr">background</span>: <span class="code-value">#f0f0f0</span>;
     <span class="code-attr">border-radius</span>: <span class="code-value">100px</span>;
   }
-  <span class="code-tag">solely-progress</span>::part(<span class="code-attr">bar</span>) {
+  <span class="code-tag">solely-progress</span>::part(<span class="code-attr">inner</span>) {
     <span class="code-attr">background</span>: <span class="code-value">linear-gradient(90deg, #667eea 0%, #764ba2 100%)</span>;
     <span class="code-attr">border-radius</span>: <span class="code-value">100px</span>;
   }
@@ -214,7 +214,7 @@ increaseBtn.<span class="code-method">addEventListener</span>(<span class="code-
     <span class="code-attr">color</span>: <span class="code-value">#667eea</span>;
     <span class="code-attr">font-weight</span>: <span class="code-value">600</span>;
   }
-  <span class="code-tag">solely-progress</span>[type=<span class="code-value">"circle"</span>]::part(<span class="code-attr">circle-bar</span>) {
+  <span class="code-tag">solely-progress</span>[type=<span class="code-value">"circle"</span>]::part(<span class="code-attr">circle-path</span>) {
     <span class="code-attr">stroke</span>: <span class="code-value">#667eea</span>;
     <span class="code-attr">stroke-linecap</span>: <span class="code-value">round</span>;
   }

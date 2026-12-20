@@ -17,10 +17,14 @@
 /* .solely-message-container 的样式由 JavaScript 动态设置 */
 
 /* ==================== 消息项 ==================== */
+/* 纵向两行布局：头部行（图标 + 主文本 + 关闭按钮）+ 可选描述行，
+   图标归属标题行，描述独立整行，避免悬挂缩进与被错误撑宽 */
 .solely-message {
+  /* 状态图标字形尺寸，用于推导图标字形在 24px 容器内的水平留白 */
+  --solely-message-icon-size: 18px;
   display: inline-flex;
-  align-items: center;
-  gap: var(--solely-spacing-sm);
+  flex-direction: column;
+  align-items: stretch;
   padding: var(--solely-spacing-sm) var(--solely-spacing-md);
   font-family: var(--solely-font-family);
   font-size: var(--solely-font-size-md);
@@ -33,6 +37,13 @@
   animation: solely-message-slide-in var(--solely-transition-duration) var(--solely-transition-timing);
   transition: opacity var(--solely-transition-duration) var(--solely-transition-timing),
     transform var(--solely-transition-duration) var(--solely-transition-timing);
+}
+
+/* 标题行：图标 + 主文本 + 关闭按钮 */
+.solely-message__header {
+  display: flex;
+  align-items: center;
+  gap: var(--solely-spacing-sm);
 }
 
 /* 关闭动画状态 */
@@ -66,8 +77,8 @@
 /* ==================== 图标 ==================== */
 /* 状态图标在消息里放大一些，与 24px 容器匹配 */
 .solely-message__icon .solely-linear-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--solely-message-icon-size);
+  height: var(--solely-message-icon-size);
 }
 
 .solely-message__icon {
@@ -111,6 +122,7 @@
 }
 
 /* ==================== 内容 ==================== */
+/* 主文本容器：占满头部行剩余宽度 */
 .solely-message__content {
   flex: 1;
   min-width: 0;
@@ -127,6 +139,11 @@
   color: var(--solely-text-secondary);
   margin-top: var(--solely-spacing-xs);
   line-height: var(--solely-line-height-sm);
+}
+
+/* 有图标时，描述与图标字形左缘对齐：抵消字形在 24px 容器内居中产生的留白 */
+.solely-message__header:has(.solely-message__icon) + .solely-message__description {
+  padding-left: calc((var(--solely-height-sm) - var(--solely-message-icon-size)) / 2);
 }
 
 /* ==================== 关闭按钮 ==================== */
@@ -149,7 +166,6 @@
   justify-content: center;
   width: var(--solely-height-sm);
   height: var(--solely-height-sm);
-  margin-left: var(--solely-spacing-sm);
   padding: 0;
   font-size: var(--solely-font-size-lg);
   line-height: 1;

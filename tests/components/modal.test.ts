@@ -43,7 +43,7 @@ describe('Modal command component', () => {
         rectsSpy.mockRestore();
     });
 
-    it('should render title, content and default icon into body', async () => {
+    it('should render title, content and default icon into header', async () => {
         Modal.info({ title: '标题', content: '内容' });
 
         const wrap = document.querySelector('.solely-modal-wrap');
@@ -53,9 +53,13 @@ describe('Modal command component', () => {
         expect(document.querySelector('.solely-modal__title')!.textContent).toBe('标题');
         expect(document.querySelector('.solely-modal__content')!.textContent).toBe('内容');
 
-        // info 类型默认显示图标
+        // info 类型默认在头部标题行显示图标，正文区域不含图标
+        const header = document.querySelector('.solely-modal__header')!;
+        const body = document.querySelector('.solely-modal__body')!;
         const icon = document.querySelector('.solely-modal__icon--info');
         expect(icon).not.toBeNull();
+        expect(header.contains(icon)).toBe(true);
+        expect(body.querySelector('.solely-modal__icon')).toBeNull();
         expect(icon!.querySelector('svg.solely-linear-icon')).not.toBeNull();
 
         // 默认宽度 520px

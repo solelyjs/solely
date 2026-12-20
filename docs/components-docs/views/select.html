@@ -209,7 +209,7 @@ select.addEventListener(<span class="code-value">'clear'</span>, (e) => {
                 <solely-select
                     options='[{"label":"选项1","value":"1"},{"label":"选项2","value":"2"},{"label":"选项3","value":"3"},{"label":"选项4","value":"4"},{"label":"选项5","value":"5"}]'></solely-select>
                 <div
-                    style="padding: 8px; background: var(--solely-bg-color-secondary); border-radius: 4px; font-size: 12px; color: var(--solely-text-secondary);">
+                    style="padding: 8px; background: var(--solely-bg-color-light); border-radius: 4px; font-size: 12px; color: var(--solely-text-secondary);">
                     💡 提示：点击选择器，观察下拉框向上展开（上方预留了足够空间）
                 </div>
             </div>
@@ -1058,12 +1058,12 @@ el.value = 'sh'; // disabled 下程序化赋值仍更新回显</code></pre></div
                 </tr>
                 <tr>
                     <td>option-icon</td>
-                    <td>选项图标</td>
+                    <td>选项图标（由脚本动态创建；图标类名会同时暴露为 part，可用 <code>::part(icon-xxx)</code> 命中）</td>
                     <td>.select__option-icon</td>
                 </tr>
                 <tr>
                     <td>option-label</td>
-                    <td>选项标签文字</td>
+                    <td>选项标签文字（由脚本动态创建）</td>
                     <td>.select__option-label</td>
                 </tr>
                 <tr>

@@ -183,4 +183,25 @@ describe('Message command component', () => {
         expect(msg.querySelector('.solely-message__content')?.textContent).toContain('主内容');
         expect(msg.querySelector('.solely-message__description')?.textContent).toBe('这是一段描述');
     });
+
+    it('结构：头部行包裹图标/文本/关闭按钮，描述独立成行且 update 挂载正确', () => {
+        Message.open({ content: '主内容', description: '描述', type: 'success', closable: true, duration: 0 });
+        const msg = document.querySelector('.solely-message')!;
+        const header = msg.querySelector('.solely-message__header') as HTMLElement;
+        expect(header).not.toBeNull();
+        expect(header.querySelector('.solely-message__icon')).not.toBeNull();
+        expect(header.querySelector('.solely-message__text')?.textContent).toBe('主内容');
+        expect(header.querySelector('.solely-message__close')).not.toBeNull();
+        const desc = msg.querySelector('.solely-message__description') as HTMLElement;
+        expect(desc.parentElement).toBe(msg);
+        expect(header.contains(desc)).toBe(false);
+
+        // 动态补描述应挂在消息根节点（位于头部行之后）
+        const inst = Message.open({ content: '动态', duration: 0 });
+        const msg2 = document.querySelectorAll('.solely-message')[1];
+        inst.update({ description: '新描述' });
+        const desc2 = msg2.querySelector('.solely-message__description') as HTMLElement;
+        expect(desc2.textContent).toBe('新描述');
+        expect(desc2.parentElement).toBe(msg2);
+    });
 });

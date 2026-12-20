@@ -7,6 +7,23 @@
 
 ## [Unreleased]
 
+### ⚠️ Breaking
+
+- **modal**: 状态图标由正文区域移到头部标题行（仍受 `showIcon` / `icon` 控制），移除 `.solely-modal__content-wrapper` 包装层；正文 `.solely-modal__content` 直接作为 `.solely-modal__body` 子元素占据整宽。迁移：依赖图标紧邻正文或 `content-wrapper` 的自定义样式 / DOM 结构断言同步调整。
+- **popconfirm**: 内容结构改为「标题行 `.solely-popconfirm__header`（图标 + 标题）+ 描述 / 错误独立整行」，移除 `.solely-popconfirm__text`；仅标题时图标与标题同行，仅描述时图标与描述同行。迁移：依赖 `.solely-popconfirm__text` 或旧嵌套关系的自定义样式改用 `.solely-popconfirm__header` / `.solely-popconfirm__description`。
+- **message**: 新增 `.solely-message__header` 包裹图标、主文本与关闭按钮，描述改为消息根节点下的独立整行；`.solely-message__content` 仅包裹主文本。迁移：依赖旧单行结构或 `.solely-message__content` 包含描述的自定义样式 / DOM 断言同步调整。
+
+### Fixed
+
+- **popconfirm**: 图标改为归属标题行，描述占满整行，修复描述被图标缩进形成悬挂缩进、图标悬在两段文字之间的问题；无标题时图标与描述同行；标题与描述均为空时不再丢弃显式图标。
+- **message**: 修复带描述时图标竖向居中于整段文字、描述被挤成悬挂缩进的问题；并将布局改为纵向头部行 + 描述行，修复自动宽度下描述被错误计入同行固有宽度导致气泡被撑宽、标题与关闭按钮之间出现大片空白的问题；描述左缘与图标字形对齐仅在存在图标时生效。
+- **modal**: 修复头部图标与关闭按钮在标题换行时未对齐首行的问题；长标题 / 长 URL 等不可断词内容自动折行，避免溢出覆盖关闭按钮。
+- **drawer**: 修复头部关闭按钮在标题换行时未对齐首行、标题无法收缩的问题；长标题 / 长 URL 自动折行。
+- **popconfirm**: 标题长不可断词内容自动折行。
+- **coordinate-input**: 修复下拉面板引用了不存在的 `--solely-shadow-2` 导致阴影失效的问题，改用 `--solely-shadow-md`。
+- **table**: 表头内容间距改用 `--solely-spacing-xs`，移除不存在的 `--solely-spacing-xxs` 引用。
+- **docs**: 修正 modal / message / popconfirm / drawer / tooltip 自定义样式示例与类名表缺失 `solely-` 前缀及部分不存在的选择器；修正元素组件 CSS Part 演示中的无效 part 名及 select / input / alert 的 Part 表；补全 fab `disabled`、not-found `back` 事件、tooltip `cloneElement` 文档；替换文档中不存在的 CSS 变量（`--solely-bg-color-secondary`、`--solely-border-radius-base`、`--solely-border`）。
+
 ## [0.8.3] - 2026-12-08
 
 ### Added

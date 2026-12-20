@@ -40,12 +40,12 @@ export class DocsMessage extends BaseElement<DocsData> {
                 color: #fff !important;
                 border: none !important;
             }
-            .custom-message-style .message__icon { color: #fff !important; }
-            .custom-message-style .message__text {
+            .custom-message-style .solely-message__icon { color: #fff !important; }
+            .custom-message-style .solely-message__text {
                 color: #fff !important;
                 font-weight: 600 !important;
             }
-            .custom-message-style .message__close { color: #fff !important; opacity: 0.8 !important; }
+            .custom-message-style .solely-message__close { color: #fff !important; opacity: 0.8 !important; }
         `;
         document.head.appendChild(style);
     }

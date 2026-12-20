@@ -206,12 +206,16 @@ function createMessageElement(options: MessageOptions, id: number): HTMLElement 
     element.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
     element.setAttribute('aria-live', type === 'error' || type === 'warning' ? 'assertive' : 'polite');
 
+    // 标题行：图标 + 主文本 + 关闭按钮；描述作为第二行独立子元素，
+    // 避免自动宽度 inline-flex 中描述参与同行固有宽度计算导致气泡被撑宽
+    const header = createElement('div', { className: 'solely-message__header' });
+
     if (showIcon) {
         const iconSource = options.icon ?? ICON_MAP[type];
         // icon="" 明确表示不要图标，不渲染空占位
         if (iconSource !== '') {
             const icon = createIconElement(typeof iconSource === 'function' ? iconSource() : iconSource, type);
-            element.appendChild(icon);
+            header.appendChild(icon);
         }
     }
 
@@ -229,6 +233,19 @@ function createMessageElement(options: MessageOptions, id: number): HTMLElement 
     }
 
     content.appendChild(textEl);
+    header.appendChild(content);
+
+    if (options.closable) {
+        const close = createElement('button', {
+            className: 'solely-message__close',
+            attrs: { type: 'button', 'aria-label': '关闭' },
+        });
+        close.appendChild(createLinearIcon('close'));
+        close.onclick = () => closeMessage(id);
+        header.appendChild(close);
+    }
+
+    element.appendChild(header);
 
     if (options.description) {
         const descEl = createElement('span', {
@@ -242,19 +259,7 @@ function createMessageElement(options: MessageOptions, id: number): HTMLElement 
             descEl.appendChild(shouldClone ? options.description.cloneNode(true) : options.description);
         }
 
-        content.appendChild(descEl);
-    }
-
-    element.appendChild(content);
-
-    if (options.closable) {
-        const close = createElement('button', {
-            className: 'solely-message__close',
-            attrs: { type: 'button', 'aria-label': '关闭' },
-        });
-        close.appendChild(createLinearIcon('close'));
-        close.onclick = () => closeMessage(id);
-        element.appendChild(close);
+        element.appendChild(descEl);
     }
 
     return element;
@@ -384,8 +389,7 @@ function open(options: MessageOptions): MessageInstance {
                         descEl.appendChild(newContent.description.cloneNode(true));
                     }
 
-                    const contentWrapper = element.querySelector('.solely-message__content');
-                    contentWrapper?.appendChild(descEl);
+                    element.appendChild(descEl);
                 } else if (descEl) {
                     if (newContent.description) {
                         // 清空现有内容

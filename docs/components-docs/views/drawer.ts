@@ -34,21 +34,21 @@ export class DocsDrawer extends BaseElement<DocsData> {
                 border-radius: 16px 0 0 16px !important;
                 box-shadow: -8px 0 32px rgba(0,0,0,0.15) !important;
             }
-            .custom-drawer-style .drawer__header {
+            .custom-drawer-style .solely-drawer__header {
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
                 color: #fff !important;
                 border-bottom: none !important;
                 padding: 16px 24px !important;
             }
-            .custom-drawer-style .drawer__title {
+            .custom-drawer-style .solely-drawer__title {
                 font-weight: 600 !important;
                 font-size: 18px !important;
             }
-            .custom-drawer-style .drawer__close {
+            .custom-drawer-style .solely-drawer__close {
                 color: #fff !important;
                 opacity: 0.8 !important;
             }
-            .custom-drawer-style .drawer__body {
+            .custom-drawer-style .solely-drawer__body {
                 background: #fafafa !important;
                 padding: 24px !important;
             }
@@ -228,7 +228,7 @@ export class DocsDrawer extends BaseElement<DocsData> {
                     <solely-tag type="success">标签2</solely-tag>
                     <solely-tag type="warning">标签3</solely-tag>
                 </div>
-                <div style="padding: 12px; background: var(--solely-bg-color-secondary); border-radius: 4px;">
+                <div style="padding: 12px; background: var(--solely-bg-color-light); border-radius: 4px;">
                     <code>content</code> 参数支持传入 HTMLElement
                 </div>
                 <solely-button type="primary" block>确定</solely-button>

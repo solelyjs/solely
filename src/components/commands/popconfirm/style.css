@@ -98,9 +98,15 @@
 /* ==================== 内容区域 ==================== */
 .solely-popconfirm__content {
   display: flex;
+  flex-direction: column;
+  margin-bottom: var(--solely-spacing-md);
+}
+
+/* 标题行：图标作为标题的附属状态标记，与标题同行对齐 */
+.solely-popconfirm__header {
+  display: flex;
   align-items: flex-start;
   gap: var(--solely-spacing-sm);
-  margin-bottom: var(--solely-spacing-md);
 }
 
 /* 线性图标：状态图标与操作图标统一绘制方式 */
@@ -122,19 +128,28 @@
 }
 
 .solely-popconfirm__icon {
+  /* 与标题首行等高，使图标中心对齐标题首行；标题换行时图标仍停留在首行 */
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--solely-font-size-md) * var(--solely-line-height-md));
   color: var(--solely-warning);
   font-size: var(--solely-font-size-lg);
   flex-shrink: 0;
 }
 
-.solely-popconfirm__text {
-  flex: 1;
+/* 无标题时图标与描述文字行高对齐 */
+.solely-popconfirm__header--description-only .solely-popconfirm__icon {
+  height: calc(var(--solely-font-size-sm) * var(--solely-line-height-sm));
 }
 
 .solely-popconfirm__title {
+  flex: 1;
+  min-width: 0;
   font-weight: 500;
   color: var(--solely-text-primary);
   line-height: var(--solely-line-height-md);
+  /* 长标题 / 长 URL 等不可断词内容强制折行 */
+  overflow-wrap: anywhere;
 }
 
 .solely-popconfirm__description {
@@ -142,6 +157,13 @@
   color: var(--solely-text-secondary);
   margin-top: var(--solely-spacing-xs);
   line-height: var(--solely-line-height-sm);
+}
+
+/* 描述与标题分开成块，占满整行；无标题时位于标题行内，抵消顶部间距 */
+.solely-popconfirm__header > .solely-popconfirm__description {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
 }
 
 .solely-popconfirm__error {

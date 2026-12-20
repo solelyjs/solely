@@ -295,6 +295,26 @@
     </div>
 
     <div class="api-block">
+        <h4 class="api-block-title">事件</h4>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>事件名</th>
+                    <th>说明</th>
+                    <th>回调参数</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>back</td>
+                    <td>点击返回按钮时触发，可调用 <code>event.preventDefault()</code> 阻止默认跳转并自行接入路由</td>
+                    <td>CustomEvent&lt;{ url: string }&gt;</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="api-block">
         <h4 class="api-block-title">方法</h4>
         <table class="api-table">
             <thead>
