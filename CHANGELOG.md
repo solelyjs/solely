@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-21
+
 ### Added
 
 - **slider**: `marksData` 刻度项新增 `dotStyle` 字段，可为单个刻度圆点（`mark-dot`）单独设置样式，便于按区间/状态给刻度圆点着色；`style` 仍只作用于刻度标签；新增 `tooltip` 字段为单个刻度提供悬停提示气泡（与 Tooltip 同款反色气泡，可用 `--slider-mark-tooltip-bg` / `--slider-mark-tooltip-color` 定制）
@@ -1167,7 +1169,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/solelyjs/solely/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/solelyjs/solely/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/solelyjs/solely/compare/v0.8.3...v0.9.0
 [0.8.3]: https://github.com/solelyjs/solely/compare/v0.8.2...v0.8.3
