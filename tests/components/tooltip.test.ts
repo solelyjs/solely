@@ -62,6 +62,24 @@ describe('Tooltip command component', () => {
         instance.hide();
     });
 
+    it('bind visible:true 初始立即显示，外部 hide 会复位状态并通知 onVisibleChange(false)', () => {
+        const target = document.createElement('button');
+        document.body.appendChild(target);
+        const changes: boolean[] = [];
+
+        Tooltip.bind(target, {
+            content: '初始显示提示',
+            trigger: 'click',
+            visible: true,
+            onVisibleChange: visible => changes.push(visible),
+        });
+
+        expect(document.querySelector('.solely-tooltip')!.textContent).toContain('初始显示提示');
+        Tooltip.hide();
+        expect(document.querySelector('.solely-tooltip')).toBeNull();
+        expect(changes).toEqual([true, false]);
+    });
+
     it('should close on Escape without consuming the event', async () => {
         const target = document.createElement('button');
         document.body.appendChild(target);

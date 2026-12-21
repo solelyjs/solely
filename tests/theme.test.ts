@@ -336,6 +336,16 @@ describe('主题派生色', () => {
         expect(theme.getTheme()).toEqual({ theme: 'dark', colors: { primary: '#1890ff' } });
     });
 
+    it('colors 值为空字符串时会移除对应内联 token', async () => {
+        const theme = await importTheme();
+        const style = document.documentElement.style;
+        theme.setTheme({ theme: 'light', colors: { primary: '#1890ff' } });
+        style.setProperty('--solely-custom', 'x');
+
+        theme.setTheme({ theme: 'light', colors: { custom: '' } });
+        expect(style.getPropertyValue('--solely-custom')).toBe('');
+    });
+
     it('二次 setTheme colors 变小时清理上次残留的内联 token', async () => {
         const theme = await importTheme();
         const style = document.documentElement.style;

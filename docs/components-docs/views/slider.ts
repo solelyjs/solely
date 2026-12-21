@@ -77,7 +77,12 @@ export class DocsSlider extends BaseElement<SliderDocData> {
             marks.setAttribute('marks', '');
             marks.marksData = {
                 0: '0℃',
-                50: { label: '中点', style: 'color:#dc2626;font-weight:600' },
+                50: {
+                    label: '中点',
+                    style: 'color:#dc2626;font-weight:600',
+                    dotStyle: 'border-color:#dc2626',
+                    tooltip: '中点提示',
+                },
                 100: '100℃',
             };
         }

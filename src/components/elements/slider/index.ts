@@ -675,9 +675,9 @@ class SolelySlider extends BaseElement<
 
     /**
      * 获取解析后的刻度标记
-     * marksData 的值可以是字符串 / 数字，也可以是 { label, style } 对象
+     * marksData 的值可以是字符串 / 数字，也可以是 { label, style, dotStyle, tooltip } 对象
      */
-    getParsedMarks(): Array<{ value: number; label: string; style: string }> {
+    getParsedMarks(): Array<{ value: number; label: string; style: string; dotStyle: string; tooltip: string }> {
         try {
             const marks = this.$data.marksData;
             // 属性路径的历史数据可能是 JSON 字符串，非对象时直接视为无刻度
@@ -689,16 +689,33 @@ class SolelySlider extends BaseElement<
                     const markValue = parseFloat(value);
                     if (Number.isNaN(markValue)) return null;
                     if (item && typeof item === 'object') {
-                        const detail = item as { label?: unknown; style?: unknown };
+                        const detail = item as {
+                            label?: unknown;
+                            style?: unknown;
+                            dotStyle?: unknown;
+                            tooltip?: unknown;
+                        };
                         return {
                             value: markValue,
                             label: String(detail.label ?? value),
                             style: String(detail.style ?? ''),
+                            dotStyle: String(detail.dotStyle ?? ''),
+                            tooltip: String(detail.tooltip ?? ''),
                         };
                     }
-                    return { value: markValue, label: String(item), style: '' };
+                    return { value: markValue, label: String(item), style: '', dotStyle: '', tooltip: '' };
                 })
-                .filter((item): item is { value: number; label: string; style: string } => item !== null);
+                .filter(
+                    (
+                        item,
+                    ): item is {
+                        value: number;
+                        label: string;
+                        style: string;
+                        dotStyle: string;
+                        tooltip: string;
+                    } => item !== null,
+                );
         } catch {
             return [];
         }
@@ -709,6 +726,20 @@ class SolelySlider extends BaseElement<
      */
     getMarkLabelStyle(mark: { style: string }): string {
         return mark.style || '';
+    }
+
+    /**
+     * 刻度圆点附加样式（来自 marksData 的 { dotStyle }）
+     */
+    getMarkDotStyle(mark: { dotStyle: string }): string {
+        return mark.dotStyle || '';
+    }
+
+    /**
+     * 刻度悬停提示（来自 marksData 的 { tooltip }）
+     */
+    getMarkTooltip(mark: { tooltip: string }): string {
+        return mark.tooltip || '';
     }
 
     /** 是否渲染刻度区域：显式 marks 或 marksData 非空 */

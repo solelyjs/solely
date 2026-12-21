@@ -254,7 +254,7 @@ sliderEl.addEventListener(<span class="code-value">'change'</span>, (e) => {
 <div class="demo-section">
     <div class="demo-block">
         <h3 class="demo-block-title">范围选择与自定义提示（0.8.0）</h3>
-        <p class="demo-block-desc"><code>range</code> 双滑块（value 用 property 赋数组）、<code>tooltipFormatter</code> 自定义提示格式、<code>marksData</code> 刻度支持 <code>{label, style}</code>。</p>
+        <p class="demo-block-desc"><code>range</code> 双滑块（value 用 property 赋数组）、<code>tooltipFormatter</code> 自定义提示格式、<code>marksData</code> 刻度支持 <code>{label, style, dotStyle, tooltip}</code>（<code>style</code> 作用于刻度文字，<code>dotStyle</code> 作用于刻度圆点，<code>tooltip</code> 为刻度悬停提示气泡）。</p>
         <div class="demo-box">
             <div class="demo-preview" style="flex-direction: column; gap: 16px; align-items: stretch;">
                 <div><div class="demo-subtitle">range 双滑块（[20, 70]）</div>
@@ -269,7 +269,7 @@ range.value = [20, 70];
 document.querySelector('#fmt').tooltipFormatter = v =&gt; v + '%';
 const marks = document.querySelector('#marks');
 marks.setAttribute('marks', '');
-marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 100: '100℃' };</code></pre></div>
+marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626', dotStyle: 'border-color:#dc2626', tooltip: '中点提示' }, 100: '100℃' };</code></pre></div>
         </div>
     </div>
 </div>
@@ -357,8 +357,8 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 <tr>
                     <td>marks-data</td>
                     <td>marksData</td>
-                    <td>刻度标记数据；HTML 属性传入 JSON 字符串（自动解析为对象），JS 属性可直接赋对象。键为刻度数值，值可为字符串 / 数字 / <code>{ label, style }</code>；刻度可点击跳转</td>
-                    <td>Record&lt;string, string | number | { label?: string; style?: string }&gt;</td>
+                    <td>刻度标记数据；HTML 属性传入 JSON 字符串（自动解析为对象），JS 属性可直接赋对象。键为刻度数值，值可为字符串 / 数字 / <code>{ label, style, dotStyle, tooltip }</code>（<code>style</code> 作用于刻度文字，<code>dotStyle</code> 作用于刻度圆点，<code>tooltip</code> 为悬停提示气泡）；刻度可点击跳转</td>
+                    <td>Record&lt;string, string | number | { label?: string; style?: string; dotStyle?: string; tooltip?: string }&gt;</td>
                     <td>-</td>
                 </tr>
                 <tr>
@@ -654,6 +654,11 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                     <td>刻度标签文本</td>
                     <td>&lt;span&gt;</td>
                 </tr>
+                <tr>
+                    <td>mark-tooltip</td>
+                    <td>单个刻度的悬停提示气泡</td>
+                    <td>&lt;span&gt;</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -680,6 +685,7 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
                 <tr><td>--slider-handle-start-bg / -border / -shadow</td><td>range 起始手柄独立配色（未设置时回退到 --slider-handle-*）</td><td>继承 --slider-handle-*</td></tr>
                 <tr><td>--slider-handle-end-bg / -border / -shadow</td><td>range 结束手柄独立配色（未设置时回退到 --slider-handle-*）</td><td>继承 --slider-handle-*</td></tr>
                 <tr><td>--slider-tooltip-bg / --slider-tooltip-color</td><td>Tooltip 背景与文字颜色</td><td>var(--solely-primary) / var(--solely-white)</td></tr>
+                <tr><td>--slider-mark-tooltip-bg / --slider-mark-tooltip-color</td><td>刻度悬停提示气泡背景与文字颜色</td><td>var(--solely-inverted-bg) / var(--solely-inverted-text)</td></tr>
                 <tr><td>--slider-focus-ring-color</td><td>键盘焦点环颜色</td><td>var(--solely-primary)</td></tr>
                 <tr><td>--slider-vertical-height</td><td>垂直模式高度</td><td>200px</td></tr>
             </tbody>
@@ -699,7 +705,7 @@ marks.marksData = { 0: '0℃', 50: { label: '中点', style: 'color:#dc2626' }, 
   <span class="code-attr">tooltipVisible</span>?: <span class="code-type">boolean</span>; <span class="code-comment">// 是否显示 Tooltip</span>
   <span class="code-attr">range</span>?: <span class="code-type">boolean</span>;       <span class="code-comment">// 是否双滑块范围选择</span>
   <span class="code-attr">marks</span>?: <span class="code-type">boolean</span>;        <span class="code-comment">// 是否显示刻度标记</span>
-  <span class="code-attr">marksData</span>?: <span class="code-type">Record</span>&lt;<span class="code-type">string</span>, <span class="code-type">string</span> | <span class="code-type">number</span> | { <span class="code-attr">label</span>?: <span class="code-type">string</span>; <span class="code-attr">style</span>?: <span class="code-type">string</span> }&gt;; <span class="code-comment">// 刻度标记数据；HTML 属性以 JSON 字符串传入</span>
+  <span class="code-attr">marksData</span>?: <span class="code-type">Record</span>&lt;<span class="code-type">string</span>, <span class="code-type">string</span> | <span class="code-type">number</span> | { <span class="code-attr">label</span>?: <span class="code-type">string</span>; <span class="code-attr">style</span>?: <span class="code-type">string</span>; <span class="code-attr">dotStyle</span>?: <span class="code-type">string</span>; <span class="code-attr">tooltip</span>?: <span class="code-type">string</span> }&gt;; <span class="code-comment">// 刻度标记数据；style 作用于文字，dotStyle 作用于圆点，tooltip 为悬停提示气泡；HTML 属性以 JSON 字符串传入</span>
   <span class="code-attr">vertical</span>?: <span class="code-type">boolean</span>;     <span class="code-comment">// 是否垂直模式</span>
   <span class="code-attr">block</span>?: <span class="code-type">boolean</span>;        <span class="code-comment">// 是否撑满父容器宽度</span>
   <span class="code-attr">reverse</span>?: <span class="code-type">boolean</span>;      <span class="code-comment">// 是否反转横向方向（默认跟随 dir="rtl"）</span>

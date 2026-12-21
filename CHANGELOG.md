@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **slider**: `marksData` 刻度项新增 `dotStyle` 字段，可为单个刻度圆点（`mark-dot`）单独设置样式，便于按区间/状态给刻度圆点着色；`style` 仍只作用于刻度标签；新增 `tooltip` 字段为单个刻度提供悬停提示气泡（与 Tooltip 同款反色气泡，可用 `--slider-mark-tooltip-bg` / `--slider-mark-tooltip-color` 定制）
+
 ## [0.9.1] - 2026-12-20
 
 ### Added

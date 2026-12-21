@@ -266,6 +266,117 @@
     border-color: var(--slider-mark-active-color);
 }
 
+/* 刻度悬停提示（与 Tooltip 同一套反色气泡风格） */
+.slider__mark-tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%) translateY(4px) scale(0.96);
+    padding: 4px 8px;
+    border-radius: var(--solely-border-radius-md);
+    background: var(--slider-mark-tooltip-bg, var(--solely-inverted-bg));
+    color: var(--slider-mark-tooltip-color, var(--solely-inverted-text));
+    font-family: var(--solely-font-family);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    box-shadow: var(--solely-shadow-md);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity var(--solely-transition-duration),
+        transform var(--solely-transition-duration);
+}
+
+.slider__mark-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid var(--slider-mark-tooltip-bg, var(--solely-inverted-bg));
+}
+
+.slider__mark:hover .slider__mark-tooltip,
+.slider__mark:focus-within .slider__mark-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* 首尾刻度向内对齐，避免气泡溢出组件边界 */
+.slider:not(.slider--vertical) .slider__mark--min .slider__mark-tooltip {
+    left: 0;
+    transform: translateX(0) translateY(4px) scale(0.96);
+}
+
+.slider:not(.slider--vertical) .slider__mark--min:hover .slider__mark-tooltip,
+.slider:not(.slider--vertical) .slider__mark--min:focus-within .slider__mark-tooltip {
+    transform: translateX(0) translateY(0) scale(1);
+}
+
+.slider:not(.slider--vertical) .slider__mark--min .slider__mark-tooltip::after {
+    left: 8px;
+    transform: none;
+}
+
+.slider:not(.slider--vertical) .slider__mark--max .slider__mark-tooltip {
+    left: auto;
+    right: 0;
+    transform: translateX(0) translateY(4px) scale(0.96);
+}
+
+.slider:not(.slider--vertical) .slider__mark--max:hover .slider__mark-tooltip,
+.slider:not(.slider--vertical) .slider__mark--max:focus-within .slider__mark-tooltip {
+    transform: translateX(0) translateY(0) scale(1);
+}
+
+.slider:not(.slider--vertical) .slider__mark--max .slider__mark-tooltip::after {
+    left: auto;
+    right: 8px;
+    transform: none;
+}
+
+/* reverse / RTL 下首尾刻度位置互换，气泡贴边方向同步交换 */
+.slider--reverse:not(.slider--vertical) .slider__mark--min .slider__mark-tooltip {
+    left: auto;
+    right: 0;
+    transform: translateX(0) translateY(4px) scale(0.96);
+}
+
+.slider--reverse:not(.slider--vertical) .slider__mark--min:hover .slider__mark-tooltip,
+.slider--reverse:not(.slider--vertical) .slider__mark--min:focus-within .slider__mark-tooltip {
+    transform: translateX(0) translateY(0) scale(1);
+}
+
+.slider--reverse:not(.slider--vertical) .slider__mark--min .slider__mark-tooltip::after {
+    left: auto;
+    right: 8px;
+    transform: none;
+}
+
+.slider--reverse:not(.slider--vertical) .slider__mark--max .slider__mark-tooltip {
+    left: 0;
+    right: auto;
+    transform: translateX(0) translateY(4px) scale(0.96);
+}
+
+.slider--reverse:not(.slider--vertical) .slider__mark--max:hover .slider__mark-tooltip,
+.slider--reverse:not(.slider--vertical) .slider__mark--max:focus-within .slider__mark-tooltip {
+    transform: translateX(0) translateY(0) scale(1);
+}
+
+.slider--reverse:not(.slider--vertical) .slider__mark--max .slider__mark-tooltip::after {
+    left: 8px;
+    right: auto;
+    transform: none;
+}
+
 /* Tooltip */
 .slider__tooltip {
     position: absolute;

@@ -170,13 +170,28 @@ describe('solely-slider P1 补齐', () => {
     it('should accept marksData as an object property', async () => {
         const el = createSlider({ marks: '' });
         await tick();
-        el.marksData = { 25: '25%', 75: { label: '75%', style: 'color: blue;' } };
+        el.marksData = {
+            25: '25%',
+            75: {
+                label: '75%',
+                style: 'color: blue;',
+                dotStyle: 'border-color: rgb(255, 0, 0);',
+                tooltip: '75% 提示',
+            },
+        };
         el.refresh();
         await tick();
 
         const labels = [...el.shadowRoot.querySelectorAll('.slider__mark-label')] as HTMLElement[];
         expect(labels.map(label => label.textContent)).toEqual(['25%', '75%']);
         expect(labels[1].style.color).toBe('blue');
+
+        const dots = [...el.shadowRoot.querySelectorAll('.slider__mark-dot')] as HTMLElement[];
+        expect(dots[0].getAttribute('style')).toBeFalsy();
+        expect(dots[1].style.borderColor).toBe('rgb(255, 0, 0)');
+
+        const tips = [...el.shadowRoot.querySelectorAll('.slider__mark-tooltip')] as HTMLElement[];
+        expect(tips.map(tip => tip.textContent)).toEqual(['75% 提示']);
     });
 
     it('should remove disabled sliders from tab order', async () => {
@@ -349,6 +364,9 @@ describe('slider 三段轨道与双柄配色定制', () => {
         expect(css).toContain('--slider-tooltip-color');
         expect(css).toContain('--slider-focus-ring-color');
         expect(css).toContain('--slider-mark-active-color');
+        expect(css).toContain('--slider-mark-tooltip-bg');
+        expect(css).toContain('--slider-mark-tooltip-color');
+        expect(css).toContain('.slider--reverse:not(.slider--vertical) .slider__mark--min .slider__mark-tooltip');
         expect(css).toContain('--slider-rail-size');
         expect(css).toContain('--slider-handle-size');
         expect(css).toContain('--slider-vertical-height');
@@ -774,5 +792,232 @@ describe('slider 表单关联', () => {
         await tick();
         expect(rail(el).getAttribute('tabindex')).toBe('0');
         expect((el.shadowRoot.querySelector('.slider') as HTMLElement).classList.contains('is-disabled')).toBe(false);
+    });
+
+    it('range defaultValue 支持逗号分隔字符串', async () => {
+        const form = document.createElement('form');
+        const el = document.createElement('solely-slider') as any;
+        el.setAttribute('range', '');
+        el.setAttribute('name', 'price');
+        el.setAttribute('default-value', '30,70');
+        form.appendChild(el);
+        document.body.appendChild(form);
+        await tick();
+
+        el.value = [10, 20];
+        await tick();
+        el.formResetCallback();
+        await tick();
+
+        expect(el.value).toEqual([30, 70]);
+    });
+
+    it('表单关联回调、validationMessage 与 reportValidity 代理可调用', async () => {
+        const form = document.createElement('form');
+        const el = document.createElement('solely-slider') as any;
+        el.setAttribute('value', '30');
+        form.appendChild(el);
+        document.body.appendChild(form);
+        await tick();
+
+        expect(() => el.formAssociatedCallback()).not.toThrow();
+        expect(typeof el.validationMessage).toBe('string');
+        expect(el.reportValidity()).toBe(true);
+        expect(() => el.setCustomValidity('自定义错误')).not.toThrow();
+        expect(() => el.setCustomValidity('')).not.toThrow();
+    });
+});
+
+describe('slider 覆盖率补齐：垂直 / 触摸 / 键盘分支', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const touchEvent = (type: 'touchstart' | 'touchmove' | 'touchend', x: number, y = 0) => {
+        const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
+        Object.defineProperty(event, 'touches', {
+            value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }],
+        });
+        return event;
+    };
+
+    it('垂直 range 三段轨道按 bottom / height 计算样式', async () => {
+        const el = createSlider({ range: '', vertical: '' });
+        await tick();
+        el.value = [20, 80];
+        await tick();
+
+        expect((el.shadowRoot.querySelector('.slider__track') as HTMLElement).getAttribute('style')).toContain(
+            'bottom: 20%; height: 60%',
+        );
+        expect((el.shadowRoot.querySelector('.slider__track-before') as HTMLElement).getAttribute('style')).toContain(
+            'bottom: 0px; height: 20%',
+        );
+        expect((el.shadowRoot.querySelector('.slider__track-after') as HTMLElement).getAttribute('style')).toContain(
+            'bottom: 80%; height: 20%',
+        );
+    });
+
+    it('刻度 mousedown 阻止冒泡且不触发轨道拖动', async () => {
+        const el = createSlider({
+            value: '10',
+            marks: '',
+            'marks-data': JSON.stringify({ 50: '50' }),
+        });
+        await tick();
+        mockRailRect(el, 200);
+        const mark = el.shadowRoot.querySelector('.slider__mark') as HTMLElement;
+        const event = new MouseEvent('mousedown', {
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            clientX: 100,
+        });
+        const stopSpy = vi.spyOn(event, 'stopPropagation');
+        mark.dispatchEvent(event);
+        await tick();
+
+        expect(stopSpy).toHaveBeenCalled();
+        expect(el.value).toBe(10);
+    });
+
+    it('step="marks" 单值支持 ArrowUp / ArrowDown / PageUp 与未知按键', async () => {
+        const el = createSlider({
+            value: '30',
+            step: 'marks',
+            'marks-data': JSON.stringify({ 0: '0', 30: '30', 70: '70', 100: '100' }),
+        });
+        await tick();
+
+        keydown(rail(el), 'ArrowUp');
+        await tick();
+        expect(el.value).toBe(70);
+
+        keydown(rail(el), 'ArrowDown');
+        await tick();
+        expect(el.value).toBe(30);
+
+        keydown(rail(el), 'PageUp');
+        await tick();
+        expect(el.value).toBe(100);
+
+        keydown(rail(el), 'Enter');
+        await tick();
+        expect(el.value).toBe(100);
+    });
+
+    it('step="marks" range 支持上下键、翻页、首尾与未知按键', async () => {
+        const el = createSlider({
+            range: '',
+            step: 'marks',
+            'marks-data': JSON.stringify({ 0: '0', 30: '30', 50: '50', 70: '70', 100: '100' }),
+        });
+        await tick();
+
+        el.value = [50, 70];
+        await tick();
+        keydown(handles(el)[0], 'ArrowUp');
+        await tick();
+        expect(el.value).toEqual([70, 70]);
+
+        el.value = [30, 70];
+        await tick();
+        keydown(handles(el)[0], 'ArrowDown');
+        await tick();
+        expect(el.value).toEqual([0, 70]);
+
+        el.value = [30, 70];
+        await tick();
+        keydown(handles(el)[0], 'PageUp');
+        await tick();
+        expect(el.value).toEqual([70, 70]);
+
+        el.value = [50, 70];
+        await tick();
+        keydown(handles(el)[1], 'PageDown');
+        await tick();
+        expect(el.value).toEqual([50, 50]);
+
+        el.value = [30, 70];
+        await tick();
+        keydown(handles(el)[1], 'Home');
+        await tick();
+        expect(el.value).toEqual([30, 30]);
+
+        el.value = [30, 70];
+        await tick();
+        keydown(handles(el)[1], 'End');
+        await tick();
+        expect(el.value).toEqual([30, 100]);
+
+        keydown(handles(el)[1], 'Enter');
+        await tick();
+        expect(el.value).toEqual([30, 100]);
+    });
+
+    it('range 普通模式键盘支持上下键、PageUp / PageDown 与未知按键', async () => {
+        const el = createSlider({ range: '', step: '5' });
+        await tick();
+        el.value = [20, 80];
+        await tick();
+
+        keydown(handles(el)[0], 'ArrowUp');
+        await tick();
+        expect(el.value).toEqual([25, 80]);
+
+        keydown(handles(el)[0], 'ArrowDown');
+        await tick();
+        expect(el.value).toEqual([20, 80]);
+
+        keydown(handles(el)[1], 'PageUp');
+        await tick();
+        expect(el.value).toEqual([20, 100]);
+
+        keydown(handles(el)[1], 'PageDown');
+        await tick();
+        expect(el.value).toEqual([20, 50]);
+
+        keydown(handles(el)[0], 'Enter');
+        await tick();
+        expect(el.value).toEqual([20, 50]);
+    });
+
+    it('触摸拖动轨道更新单滑块值并派发一次 change', async () => {
+        const el = createSlider({ value: '20' });
+        await tick();
+        mockRailRect(el, 200);
+        const changeSpy = vi.fn();
+        el.addEventListener('change', changeSpy);
+
+        rail(el).dispatchEvent(touchEvent('touchstart', 100));
+        await tick();
+        expect(el.value).toBe(50);
+
+        document.dispatchEvent(touchEvent('touchmove', 150));
+        await tick();
+        expect(el.value).toBe(75);
+
+        document.dispatchEvent(touchEvent('touchend', 0));
+        await tick();
+        expect(changeSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('触摸拖动 range 中间轨道整体平移', async () => {
+        const el = createSlider({ range: '' });
+        await tick();
+        el.value = [20, 60];
+        await tick();
+        mockRailRect(el, 200);
+
+        const track = el.shadowRoot.querySelector('.slider__track') as HTMLElement;
+        track.dispatchEvent(touchEvent('touchstart', 60));
+        await tick();
+        document.dispatchEvent(touchEvent('touchmove', 100));
+        await tick();
+        expect(el.value).toEqual([40, 80]);
+
+        document.dispatchEvent(touchEvent('touchend', 0));
+        await tick();
+        expect(el.value).toEqual([40, 80]);
     });
 });

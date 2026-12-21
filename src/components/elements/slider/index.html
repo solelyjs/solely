@@ -71,8 +71,12 @@
                         @click="this.handleMarkClick(mark, event)"
                     >
                         <span part="mark-dot" class="slider__mark-dot"
-                            :class="{ 'slider__mark-dot--active': this.isMarkActive(mark.value) }"></span>
+                            :class="{ 'slider__mark-dot--active': this.isMarkActive(mark.value) }"
+                            :style="this.getMarkDotStyle(mark)"></span>
                         <span part="mark-label" class="slider__mark-label" :style="this.getMarkLabelStyle(mark)">{{mark.label}}</span>
+                        <If test="this.getMarkTooltip(mark)">
+                            <span part="mark-tooltip" class="slider__mark-tooltip">{{ this.getMarkTooltip(mark) }}</span>
+                        </If>
                     </span>
                 </For>
             </div>

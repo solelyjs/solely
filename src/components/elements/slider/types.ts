@@ -2,8 +2,8 @@
  * Slider 组件类型定义
  */
 
-/** 单个刻度：文案 / 数字，或带 label、style 的配置对象 */
-export type SliderMarkValue = string | number | { label?: string; style?: string };
+/** 单个刻度：文案 / 数字，或带 label、style（标签）、dotStyle（圆点）、tooltip（悬停提示）的配置对象 */
+export type SliderMarkValue = string | number | { label?: string; style?: string; dotStyle?: string; tooltip?: string };
 
 /** 刻度数据映射：key 为刻度数值，value 为刻度展示配置 */
 export type SliderMarksData = Record<string | number, SliderMarkValue>;
@@ -37,7 +37,7 @@ export interface SliderProps {
     range?: boolean;
     /** 是否显示刻度标记 */
     marks?: boolean;
-    /** 刻度标记数据（对象映射，值可为字符串 / 数字或 { label, style }） */
+    /** 刻度标记数据（对象映射，值可为字符串 / 数字或 { label, style, dotStyle, tooltip }） */
     marksData?: SliderMarksData;
     /** 是否垂直模式 */
     vertical?: boolean;

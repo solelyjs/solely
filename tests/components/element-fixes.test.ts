@@ -21,6 +21,7 @@ import {
     isSpriteLoading,
     waitForSpriteLoad,
     hasIcon,
+    setIconSpritePath,
 } from '../../src/components/elements/icon';
 
 const tick = () => new Promise<void>(r => setTimeout(r, 20));
@@ -240,6 +241,105 @@ describe('icon sprite 加载状态机', () => {
             expect(isSpriteLoading()).toBe(false);
         } finally {
             warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('sprite 中没有任何 symbol 时 reject 并清理加载态', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                text: async () => '<svg><defs></defs></svg>',
+            }),
+        );
+
+        try {
+            await expect(loadIconSprite('/audit-empty.svg')).rejects.toThrow('No icon symbols found in sprite');
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('setIconSpritePath 加载失败时吞掉 rejection 且不残留加载态', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+
+        try {
+            setIconSpritePath('/audit-command-fail.svg');
+            await tick();
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('waitForSpriteLoad 无任务立即完成，全部成功后完成，任一失败则 reject', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await expect(waitForSpriteLoad()).resolves.toBeUndefined();
+
+        const makeResponse = (svg: string) => ({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            text: async () => svg,
+        });
+
+        try {
+            vi.stubGlobal(
+                'fetch',
+                vi
+                    .fn()
+                    .mockResolvedValue(
+                        makeResponse(
+                            '<svg><symbol id="audit-wait-ok" viewBox="0 0 16 16"><path d="M1 1"/></symbol></svg>',
+                        ),
+                    ),
+            );
+            const loadOk = loadIconSprite('/audit-wait-ok.svg');
+            await waitForSpriteLoad();
+            await loadOk;
+            expect(hasIcon('audit-wait-ok')).toBe(true);
+
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('wait fail')));
+            const loadFail = loadIconSprite('/audit-wait-fail.svg').catch((error: Error) => error);
+            await expect(waitForSpriteLoad()).rejects.toThrow('wait fail');
+            await loadFail;
+            expect(isSpriteLoading()).toBe(false);
+        } finally {
+            warnSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('声明式 sprite 加载成功后派发 sprite-loaded 并渲染 SVG', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                text: async () =>
+                    '<svg><symbol id="audit-direct-ok" viewBox="0 0 16 16"><path d="M2 2"/></symbol></svg>',
+            }),
+        );
+
+        try {
+            const el = mount('solely-icon', { name: 'audit-direct-ok', sprite: '/audit-direct.svg' });
+            const onLoaded = vi.fn();
+            el.addEventListener('sprite-loaded', onLoaded);
+            await tick();
+            await tick();
+
+            expect(onLoaded).toHaveBeenCalledTimes(1);
+            expect(el.shadowRoot.querySelector('svg')).not.toBeNull();
+        } finally {
             vi.unstubAllGlobals();
         }
     });
