@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Solely · 工作原理</title>
+<style>
+    :root {
+        --bg: #060a12;
+        --ink: #e9f0fb;
+        --muted: #8ea3c2;
+        --dim: #5b6f8c;
+        --line: rgba(130, 165, 220, .16);
+        --panel: rgba(13, 21, 36, .82);
+        --yellow: #fdce54;
+        --coral: #f27d71;
+        --blue: #81cff4;
+        --green: #82c55e;
+        --mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+        --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        background: #04070d;
+        color: var(--ink);
+        font-family: var(--sans);
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+    }
+    button { font-family: inherit; }
+
+    /* ---------- 视口与舞台 ---------- */
+    #viewport {
+        position: fixed; left: 0; right: 0; top: 0; bottom: 52px;
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+    }
+    #stage {
+        position: relative; flex: none;
+        width: 1600px; height: 900px;
+        background: var(--bg);
+        overflow: hidden;
+        transform-origin: center center;
+        border-radius: 20px;
+        box-shadow: 0 40px 120px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(130, 165, 220, .12);
+        will-change: transform;
+    }
+    body.still #stage { border-radius: 0; box-shadow: none; }
+    body.still #viewport { bottom: 0 !important; }
+    body.still *, body.still *::before, body.still *::after { transition: none !important; animation: none !important; }
+
+    #bg { position: absolute; inset: 0; width: 1600px; height: 900px; display: block; }
+    .vignette {
+        position: absolute; inset: 0; pointer-events: none; z-index: 2;
+        background: radial-gradient(120% 92% at 50% 44%, rgba(0, 0, 0, 0) 48%, rgba(2, 4, 9, .62) 100%);
+    }
+    .top-progress { position: absolute; left: 0; top: 0; width: 100%; height: 2px; z-index: 30; background: rgba(255, 255, 255, .04); }
+    .top-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--yellow), var(--coral), var(--blue)); }
+
+    /* ---------- HUD ---------- */
+    .hud {
+        position: absolute; left: 0; top: 0; right: 0; height: 66px; z-index: 20;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 46px;
+        pointer-events: none;
+    }
+    .hud-left { display: flex; align-items: center; gap: 11px; }
+    .hud-logo { width: 26px; height: 26px; display: block; }
+    .hud-brand { font: 700 13px var(--mono); letter-spacing: 4px; color: #e6eefb; }
+    .hud-sep { color: #4b5f7d; font: 13px var(--mono); }
+    .hud-sub { font-size: 13px; color: var(--muted); letter-spacing: 2px; }
+    .hud-right { display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); opacity: 0; }
+    .hud-idx {
+        font-weight: 700; font-size: 15px;
+        background: linear-gradient(90deg, var(--yellow), var(--coral));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hud-total { font-size: 12px; color: #4b5f7d; }
+    .hud-name { font-size: 13px; color: var(--muted); margin-left: 8px; padding-left: 12px; border-left: 1px solid rgba(130, 165, 220, .22); letter-spacing: 2px; }
+
+    /* ---------- 场景通用 ---------- */
+    .scene { position: absolute; inset: 0; visibility: hidden; opacity: 0; will-change: opacity, transform; }
+    .scene-head { position: absolute; left: 88px; top: 88px; }
+    .kicker {
+        display: flex; align-items: center; gap: 12px;
+        font: 600 14px var(--mono); letter-spacing: 2.5px; margin-bottom: 14px;
+    }
+    .kicker b {
+        font-weight: 700;
+        background: linear-gradient(90deg, var(--yellow), var(--coral));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .kicker i { display: block; width: 26px; height: 1px; background: rgba(253, 206, 84, .55); }
+    .kicker span { color: var(--muted); }
+    .scene-head h2 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: .5px; color: #eef4fd; line-height: 1.25; white-space: nowrap; }
+
+    /* ---------- 字幕 ---------- */
+    #caption {
+        position: absolute; left: 50%; bottom: 24px; z-index: 25;
+        display: flex; align-items: center; gap: 11px;
+        padding: 9px 24px; border-radius: 999px;
+        background: rgba(8, 13, 24, .62); border: 1px solid rgba(130, 165, 220, .14);
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        font-size: 20px; color: #cfdcf0; letter-spacing: .3px; white-space: nowrap;
+        opacity: 0; transform: translate(-50%, 0);
+    }
+    #caption::before {
+        content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none;
+        background: linear-gradient(135deg, var(--yellow), var(--coral));
+        box-shadow: 0 0 10px rgba(253, 206, 84, .6);
+    }
+
+    /* ---------- 通用代码配色 ---------- */
+    .c-kw { color: #f27d71; }
+    .c-fn { color: #fdce54; }
+    .c-type { color: #81cff4; }
+    .c-str { color: #9ad46b; }
+    .c-tag { color: #81cff4; }
+    .c-attr { color: #f5a58f; }
+    .c-interp { color: #fdce54; background: rgba(253, 206, 84, .12); border-radius: 4px; padding: 1px 3px; }
+    .c-key { color: #b9cbe6; }
+    .c-var { color: #c9d8ee; }
+    .c-num { color: #f0b46a; }
+    .c-pun { color: #6f86a6; }
+    .c-txt { color: #dfe8f6; }
+    .c-com { color: #6f86a6; font-style: italic; }
+
+    /* ================= 场景 0：开场 ================= */
+    .intro-wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding-bottom: 6px; will-change: transform;
+    }
+    .logo-box { position: relative; width: 240px; height: 240px; display: flex; align-items: center; justify-content: center; }
+    .intro-halo {
+        position: absolute; inset: -70px; border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(253, 206, 84, .42), rgba(242, 125, 113, .22) 44%, rgba(129, 207, 244, .08) 68%, rgba(0, 0, 0, 0) 78%);
+        filter: blur(10px); opacity: 0;
+    }
+    .intro-orbit {
+        position: absolute; inset: -18px; border-radius: 50%;
+        border: 1px dashed rgba(140, 180, 240, .24); opacity: 0;
+    }
+    .intro-orbit i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; }
+    .intro-orbit i:nth-child(1) { background: var(--yellow); box-shadow: 0 0 14px 3px rgba(253, 206, 84, .7); transform: rotate(0deg) translateY(-138px); }
+    .intro-orbit i:nth-child(2) { background: var(--blue); box-shadow: 0 0 14px 3px rgba(129, 207, 244, .7); transform: rotate(125deg) translateY(-138px); }
+    .intro-orbit i:nth-child(3) { background: var(--coral); box-shadow: 0 0 14px 3px rgba(242, 125, 113, .7); transform: rotate(242deg) translateY(-138px); }
+    .intro-logo { position: relative; width: 204px; height: 204px; display: block; opacity: 0; filter: drop-shadow(0 14px 44px rgba(242, 125, 113, .35)); will-change: transform, opacity; }
+    .intro-title {
+        margin: 20px 0 0; font-size: 86px; font-weight: 800; letter-spacing: -1px; line-height: 1;
+        color: #f5f8ff; opacity: 0; will-change: transform, opacity;
+        text-shadow: 0 10px 50px rgba(129, 207, 244, .18);
+    }
+    .intro-tag { margin: 18px 0 0; font-size: 26px; color: #9db1cf; letter-spacing: 3px; opacity: 0; will-change: transform, opacity; }
+    .intro-chips { display: flex; gap: 12px; margin-top: 38px; }
+    .chip {
+        display: flex; align-items: center; gap: 9px;
+        padding: 9px 18px; border-radius: 999px;
+        border: 1px solid rgba(130, 165, 220, .22); background: rgba(13, 22, 38, .62);
+        color: #c3d3ea; font-size: 16px; letter-spacing: .5px; opacity: 0;
+    }
+    .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+    .chip:nth-child(1)::before { background: var(--yellow); }
+    .chip:nth-child(2)::before { background: var(--blue); }
+    .chip:nth-child(3)::before { background: var(--green); }
+    .chip:nth-child(4)::before { background: var(--coral); }
+
+    /* ================= 场景 1：写模板 ================= */
+    .editor {
+        position: absolute; left: 50%; top: 222px; width: 980px;
+        transform: translateX(-50%);
+        border-radius: 18px; overflow: hidden;
+        border: 1px solid rgba(130, 165, 220, .18);
+        background: linear-gradient(180deg, rgba(15, 25, 43, .95), rgba(9, 15, 27, .96));
+        box-shadow: 0 44px 110px -50px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .04);
+    }
+    .ed-bar {
+        height: 46px; display: flex; align-items: center; gap: 16px; padding: 0 20px;
+        border-bottom: 1px solid rgba(130, 165, 220, .1); background: rgba(255, 255, 255, .022);
+    }
+    .dots { display: flex; gap: 7px; }
+    .dots i { display: block; width: 11px; height: 11px; border-radius: 50%; }
+    .dots .r { background: var(--coral); }
+    .dots .y { background: var(--yellow); }
+    .dots .g { background: var(--green); }
+    .ed-tab {
+        font: 13px var(--mono); color: #dbe6f6; padding: 5px 14px; border-radius: 7px;
+        background: rgba(129, 207, 244, .1); border: 1px solid rgba(129, 207, 244, .18);
+    }
+    .ed-meta { margin-left: auto; font: 12.5px var(--mono); color: #6f86a6; letter-spacing: .5px; }
+    .ed-body { position: relative; padding: 22px 28px 22px 28px; }
+    .ed-glow {
+        position: absolute; left: 0; right: 0; top: 78px; height: 128px; z-index: 0; opacity: 0;
+        background: linear-gradient(90deg, rgba(253, 206, 84, .13), rgba(242, 125, 113, .05) 58%, rgba(0, 0, 0, 0) 100%);
+        border-left: 3px solid var(--yellow); border-radius: 0 10px 10px 0; pointer-events: none;
+    }
+    .glow-tag {
+        position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+        font: 600 12px var(--mono); letter-spacing: 1px; color: var(--yellow);
+        padding: 4px 10px; border-radius: 999px; background: rgba(253, 206, 84, .14); border: 1px solid rgba(253, 206, 84, .28);
+    }
+    .ed-code { position: relative; z-index: 1; font: 18px/29px var(--mono); }
+    .cl { height: 29px; white-space: pre; color: #cfdcef; transition: opacity .35s; }
+    .ed-body.focus .cl { opacity: .22; }
+    .ed-body.focus .cl.hl { opacity: 1; }
+    .caret {
+        display: inline-block; width: 2px; height: 20px; margin-left: 1px; vertical-align: -4px;
+        background: var(--yellow); border-radius: 1px; box-shadow: 0 0 8px rgba(253, 206, 84, .85);
+    }
+
+    /* ================= 场景 2：编译 ================= */
+    .pipe {
+        position: absolute; left: 50%; top: 214px; width: 1458px;
+        transform: translateX(-50%); display: flex; align-items: stretch;
+    }
+    .card {
+        position: relative; flex: 0 0 336px; height: 520px;
+        display: flex; flex-direction: column;
+        border-radius: 16px; border: 1px solid rgba(130, 165, 220, .16);
+        background: linear-gradient(180deg, rgba(17, 28, 48, .92), rgba(10, 17, 30, .92));
+        box-shadow: 0 24px 60px -40px rgba(0, 0, 0, .9);
+        opacity: .38;
+        transition: opacity .45s, border-color .45s, box-shadow .45s;
+    }
+    .card.on { opacity: 1; border-color: rgba(253, 206, 84, .42); box-shadow: 0 0 0 1px rgba(253, 206, 84, .1), 0 30px 70px -40px rgba(253, 206, 84, .35); }
+    .card.done { border-color: rgba(130, 197, 94, .4); }
+    .card-head { display: flex; align-items: center; gap: 10px; padding: 15px 18px 13px; border-bottom: 1px solid rgba(130, 165, 220, .1); }
+    .card-no { font: 700 12px var(--mono); letter-spacing: 1px; color: var(--coral); }
+    .card-name { font-size: 17px; font-weight: 700; color: #e9f0fb; }
+    .card-badge {
+        margin-left: auto; font: 12px var(--mono); color: #9db1cf;
+        padding: 4px 9px; border-radius: 6px; background: rgba(130, 165, 220, .1); border: 1px solid rgba(130, 165, 220, .14);
+    }
+    .card-check {
+        position: absolute; top: -9px; right: -9px; width: 26px; height: 26px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--green); color: #07110a; font-size: 14px; font-weight: 800;
+        box-shadow: 0 6px 18px -4px rgba(130, 197, 94, .6);
+        opacity: 0; transform: scale(.4); transition: opacity .35s, transform .35s;
+    }
+    .card.done .card-check { opacity: 1; transform: scale(1); }
+    .card-body { flex: 1; padding: 16px 18px 0; overflow: hidden; font: 12.5px/25px var(--mono); color: #cfdcef; }
+    .card-foot {
+        margin: 0 18px 14px; padding-top: 10px; border-top: 1px dashed rgba(130, 165, 220, .14);
+        font: 11px/18px var(--mono); color: #6f86a6; white-space: pre-line;
+    }
+    .tpl-line { height: 26px; white-space: nowrap; }
+    .ast-head { height: 30px; font-size: 12px; color: #8ea3c2; white-space: pre; }
+    .ast-row { display: flex; align-items: center; gap: 8px; height: 32px; }
+    .ag { flex: 0 0 28px; color: #5b6f8c; white-space: pre; }
+    .chip-t { flex: 0 0 54px; text-align: center; font-size: 11px; font-weight: 700; padding: 2px 0; border-radius: 5px; letter-spacing: .3px; }
+    .chip-t.el { background: rgba(129, 207, 244, .14); color: #81cff4; }
+    .chip-t.tx { background: rgba(130, 197, 94, .14); color: #9ad46b; }
+    .chip-t.at { background: rgba(242, 125, 113, .14); color: #f29a8f; }
+    .av { color: #cfdcef; white-space: nowrap; }
+    .ln { height: 25px; white-space: pre; }
+    .legend { margin-top: 8px; padding-top: 9px; border-top: 1px dashed rgba(130, 165, 220, .14); font: 11px/18px var(--mono); color: #6f86a6; white-space: pre-line; }
+    .arrow { position: relative; flex: 0 0 38px; display: flex; align-items: center; justify-content: center; }
+    .arrow svg { display: block; overflow: visible; }
+    .arrow path { transition: stroke .4s; }
+    .arrow.lit path { stroke: rgba(253, 206, 84, .62); }
+    .spark {
+        position: absolute; top: 50%; left: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+        border-radius: 50%; background: var(--yellow); box-shadow: 0 0 14px 3px rgba(253, 206, 84, .65); opacity: 0;
+    }
+
+    /* ================= 场景 3：渲染 + 响应式 ================= */
+    .head-phase { position: absolute; left: 0; top: 0; width: 980px; }
+    .browser {
+        position: absolute; left: 88px; top: 214px; width: 900px; height: 590px;
+        border-radius: 18px; overflow: hidden;
+        border: 1px solid rgba(130, 165, 220, .16);
+        background: linear-gradient(180deg, rgba(15, 25, 43, .92), rgba(9, 15, 27, .95));
+        box-shadow: 0 40px 100px -50px rgba(0, 0, 0, .95);
+    }
+    .br-bar {
+        height: 46px; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+        border-bottom: 1px solid rgba(130, 165, 220, .1); background: rgba(255, 255, 255, .022);
+    }
+    .br-url {
+        flex: 1; max-width: 420px; margin: 0 auto; height: 28px; border-radius: 8px;
+        background: rgba(130, 165, 220, .08); border: 1px solid rgba(130, 165, 220, .1);
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        font: 12.5px var(--mono); color: #8ea3c2;
+    }
+    .br-url i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(130, 197, 94, .7); }
+    .br-tab {
+        font: 12.5px var(--mono); color: #b9cbe6; padding: 5px 12px; border-radius: 7px;
+        background: rgba(129, 207, 244, .1); border: 1px solid rgba(129, 207, 244, .16);
+    }
+    .br-view {
+        position: relative; height: 544px; display: flex; align-items: center; justify-content: center;
+        background-image: radial-gradient(rgba(140, 175, 230, .09) 1px, rgba(0, 0, 0, 0) 1px);
+        background-size: 22px 22px;
+    }
+    .app-card {
+        position: relative; width: 460px; padding: 46px 36px 42px; border-radius: 22px;
+        display: flex; flex-direction: column; align-items: center;
+        background: linear-gradient(180deg, #16263f 0%, #0d1830 100%);
+        border: 1px solid rgba(140, 180, 240, .16);
+        box-shadow: 0 34px 80px -34px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .05);
+        opacity: 0; will-change: transform, opacity;
+    }
+    .app-host-tag {
+        position: absolute; top: 14px; left: 18px; font: 11.5px var(--mono); color: #7f95b5;
+        letter-spacing: .5px; padding: 3px 8px; border-radius: 6px; background: rgba(129, 207, 244, .08);
+    }
+    .app-h2 {
+        position: relative; margin: 12px 0 0; display: flex; align-items: baseline; justify-content: center;
+        font-weight: 700; line-height: 1; white-space: nowrap; opacity: 0; will-change: transform, opacity;
+    }
+    .app-prefix { font-size: 34px; color: #9db1cf; font-weight: 600; letter-spacing: 1px; margin-right: 10px; }
+    .app-num {
+        display: inline-block; min-width: 66px; text-align: center;
+        font-size: 96px; font-weight: 800; line-height: 1.05; transform-origin: center center;
+        background: linear-gradient(120deg, #fdce54 10%, #f27d71 90%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .app-ghost {
+        position: absolute; left: calc(50% + 98px); top: 4px;
+        font: 700 24px var(--mono); color: #9ad46b; opacity: 0; pointer-events: none; white-space: nowrap;
+    }
+    #ghost2 { color: var(--yellow); }
+    .btn-wrap { position: relative; margin-top: 34px; }
+    .app-btn {
+        width: 156px; height: 64px; border-radius: 18px; border: none;
+        font: 800 27px var(--sans); letter-spacing: 1px; color: #1b1206;
+        background: linear-gradient(135deg, #fdce54, #f27d71);
+        box-shadow: 0 16px 44px -14px rgba(242, 125, 113, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
+        transform-origin: center center; opacity: 0; will-change: transform, opacity;
+    }
+    .ripple {
+        position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%;
+        border: 2px solid rgba(253, 206, 84, .85); opacity: 0; pointer-events: none;
+    }
+
+    .side { position: absolute; left: 1024px; top: 214px; width: 488px; height: 590px; }
+    .panel {
+        position: absolute; left: 0; right: 0; border-radius: 16px; overflow: hidden;
+        border: 1px solid rgba(130, 165, 220, .16);
+        background: linear-gradient(180deg, rgba(16, 27, 46, .92), rgba(10, 17, 30, .94));
+        box-shadow: 0 26px 60px -40px rgba(0, 0, 0, .9);
+    }
+    .dom-panel { top: 0; height: 280px; }
+    .mount-panel, .pipe-panel { top: 296px; height: 294px; }
+    .mount-panel, .pipe-panel { opacity: 0; will-change: transform, opacity; }
+    .panel-head {
+        height: 42px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between;
+        border-bottom: 1px solid rgba(130, 165, 220, .1);
+    }
+    .panel-title { font-size: 15px; font-weight: 600; color: #dfe9f8; letter-spacing: 1px; }
+    .panel-badge { font: 11px var(--mono); color: #8ea3c2; padding: 3px 8px; border-radius: 6px; background: rgba(130, 165, 220, .09); border: 1px solid rgba(130, 165, 220, .12); }
+    .dom-tree { padding: 12px 18px; }
+    .drow {
+        display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 -8px;
+        border-radius: 8px; font-family: var(--mono); opacity: 0; will-change: transform, opacity;
+    }
+    .dguide { flex: 0 0 26px; color: #5b6f8c; font-size: 13px; white-space: pre; }
+    .dtag { padding: 2px 7px; border-radius: 5px; font-size: 12px; font-weight: 700; }
+    .dtag.host { background: rgba(253, 206, 84, .14); color: #fdce54; }
+    .dtag.el { background: rgba(129, 207, 244, .14); color: #81cff4; }
+    .dtag.tx { background: rgba(130, 197, 94, .14); color: #9ad46b; }
+    .dtag.attr { background: rgba(242, 125, 113, .14); color: #f29a8f; }
+    .dval { color: #cfdcef; font-size: 13px; white-space: nowrap; }
+
+    .mount-panel .panel-body { padding: 16px 20px; }
+    .mount-call { font: 16px var(--mono); color: #cfdcef; }
+    .mount-bar { margin-top: 20px; height: 6px; border-radius: 3px; background: rgba(130, 165, 220, .14); overflow: hidden; }
+    .mount-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--blue), var(--green)); transition: width .3s; }
+    .mount-count { margin-top: 14px; font: 13px var(--mono); color: #8ea3c2; }
+    .mount-count span { color: #e9f0fb; font-weight: 700; }
+
+    .prows { position: relative; padding: 4px 10px 0 10px; }
+    .pline { position: absolute; left: 24px; top: 40px; bottom: 26px; width: 1px; background: linear-gradient(180deg, rgba(253, 206, 84, .5), rgba(242, 125, 113, .35)); }
+    .ppulse {
+        position: absolute; left: 20px; top: 0; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%;
+        background: #fff; box-shadow: 0 0 14px 4px rgba(253, 206, 84, .85); opacity: 0; z-index: 2;
+    }
+    .prow {
+        position: relative; display: flex; align-items: flex-start; gap: 12px;
+        padding: 7px 10px 7px 30px; border-radius: 10px; transition: background .3s;
+    }
+    .pdot {
+        position: absolute; left: 10px; top: 17px; width: 9px; height: 9px; border-radius: 50%;
+        background: #31445f; border: 1px solid rgba(130, 165, 220, .35); transition: background .3s, border-color .3s, box-shadow .3s;
+    }
+    .prow.on { background: rgba(253, 206, 84, .07); }
+    .prow.on .pdot { background: var(--yellow); border-color: var(--yellow); box-shadow: 0 0 12px 2px rgba(253, 206, 84, .55); }
+    .pmain { font: 13px/20px var(--mono); color: #7f95b5; transition: color .3s; white-space: nowrap; }
+    .prow.on .pmain { color: #eef4fd; }
+    .psub { font: 11.5px/16px var(--sans); color: #5f7696; margin-top: 1px; transition: color .3s; white-space: nowrap; }
+    .prow.on .psub { color: #9db1cf; }
+    .pstate {
+        margin-left: auto; align-self: center; white-space: nowrap;
+        font: 700 11px var(--mono); color: #1b1206; padding: 3px 8px; border-radius: 999px;
+        background: linear-gradient(90deg, var(--yellow), var(--coral));
+        opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s;
+    }
+    .pstate.show { opacity: 1; transform: scale(1); }
+
+    .cursor {
+        position: absolute; left: 0; top: 0; z-index: 60; pointer-events: none; opacity: 0;
+        transform-origin: 3px 3px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .55)); will-change: transform;
+    }
+
+    /* ================= 场景 4：收尾 ================= */
+    .outro {
+        position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding-bottom: 14px;
+    }
+    .outro-brand { display: flex; align-items: center; gap: 22px; }
+    .outro-brand svg { width: 104px; height: 104px; display: block; filter: drop-shadow(0 10px 30px rgba(242, 125, 113, .35)); }
+    .outro-word { font-size: 76px; font-weight: 800; letter-spacing: -1px; color: #f5f8ff; line-height: 1; }
+    .outro-tag { margin: 22px 0 0; font-size: 24px; color: #9db1cf; letter-spacing: 1.5px; }
+    .outro-stats { display: flex; gap: 16px; margin-top: 40px; }
+    .stat {
+        width: 224px; padding: 22px 0 20px; border-radius: 16px;
+        display: flex; flex-direction: column; align-items: center; gap: 7px;
+        border: 1px solid rgba(130, 165, 220, .16);
+        background: linear-gradient(180deg, rgba(17, 28, 48, .85), rgba(10, 17, 30, .85));
+    }
+    .stat b {
+        font-size: 42px; font-weight: 800; line-height: 1;
+        background: linear-gradient(120deg, var(--yellow), var(--coral));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .stat span { font-size: 14px; color: #8ea3c2; letter-spacing: .5px; }
+    .outro-install {
+        margin-top: 34px; display: flex; align-items: center; gap: 14px;
+        padding: 15px 26px; border-radius: 999px;
+        border: 1px solid rgba(130, 165, 220, .22); background: rgba(13, 22, 38, .75);
+        font: 19px var(--mono); color: #e9f0fb;
+    }
+    .outro-install .prompt { color: var(--green); }
+    .outro-install .ver { color: #8ea3c2; font-size: 14px; padding-left: 14px; border-left: 1px solid rgba(130, 165, 220, .2); }
+    .outro-foot { margin-top: 22px; font: 14px var(--mono); color: #6f86a6; letter-spacing: .5px; }
+
+    /* ---------- 控制条 ---------- */
+    #controls {
+        position: fixed; left: 0; right: 0; bottom: 0; height: 52px; z-index: 100;
+        display: flex; align-items: center; gap: 14px; padding: 0 18px;
+        background: rgba(7, 11, 20, .94); border-top: 1px solid rgba(130, 165, 220, .12);
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .ctl-btn {
+        flex: none; width: 34px; height: 34px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(130, 165, 220, .2); background: rgba(255, 255, 255, .03);
+        color: #dbe6f6; cursor: pointer; padding: 0;
+    }
+    .ctl-btn:hover { background: rgba(255, 255, 255, .08); border-color: rgba(253, 206, 84, .45); color: var(--yellow); }
+    .ctl-btn svg { display: block; }
+    .hide { display: none !important; }
+    .time { flex: none; font: 13px var(--mono); color: #b9cbe6; min-width: 146px; }
+    .time .sep { color: #4b5f7d; margin: 0 5px; }
+    .time #tDur { color: #6f86a6; }
+    .scrub { position: relative; flex: 1; height: 32px; display: flex; align-items: center; }
+    .scrub-track { position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
+    .scrub-fill { height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--yellow), var(--coral)); }
+    .scrub-ticks i { position: absolute; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: rgba(255, 255, 255, .26); }
+    .scrub-thumb {
+        position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+        background: #fff; box-shadow: 0 0 0 4px rgba(253, 206, 84, .25); pointer-events: none;
+    }
+    #range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .ctl-text {
+        flex: none; height: 32px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(130, 165, 220, .2); background: rgba(255, 255, 255, .03);
+        color: #b9cbe6; font: 13px var(--mono);
+    }
+    .ctl-text:hover { border-color: rgba(253, 206, 84, .45); color: var(--yellow); }
+    .ctl-text.on { color: var(--yellow); border-color: rgba(253, 206, 84, .45); background: rgba(253, 206, 84, .08); }
+</style>
+</head>
+<body>
+
+<!-- 复用的 Logo 图形 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <linearGradient id="lg-grad" x1="138.24" y1="21.1" x2="146.3" y2="259.26" gradientUnits="userSpaceOnUse">
+            <stop offset=".22" stop-color="#fdce54" /><stop offset=".86" stop-color="#f27d71" />
+        </linearGradient>
+        <symbol id="logo-mark" viewBox="0 0 283.46 283.46">
+            <path fill="url(#lg-grad)" d="M203.98,33.96c-1.04.9-1.88,2.1-2.88,3-6.52,5.85-22.55,17.67-30.99,23.99-1.21.9-2.91,1.49-3.39,2.92-30.83-17.37-78.3,7.25-65.34,35.35,12.08,26.18,43.63,18.64,62.25,21.42,53.15,7.93,86.57,50.7,69.96,91.69-20.14,49.7-93.57,68.71-147.02,39.71-2.93-1.59-5.32-2.87-7.96-4.85,1.82-.55,2.58-1.55,3.88-2.58,11.27-8.94,21.43-18.83,32.6-27.87l.2-.18c1.15.71,11.24,3.87,13.59,4.42,42.29,10.01,71.29-27.44,45.63-49.57-17.62-15.2-39.14-5.01-68.3-13.6C29.64,135.26,26.52,54.07,99.42,24.14c32.09-13.18,77.24-9.14,104.56,9.82Z" />
+            <path fill="#81cff4" d="M166.72,64.87c.48-1.43,2.18-2.01,3.39-2.92,8.44-6.32,24.47-18.15,30.99-23.99,1-.9,1.84-2.11,2.88-3,18.62,12.92,31.29,31.25,33.4,50.86l-50.52.12c-4.25-1.49-11.8-16.37-20.15-21.07Z" />
+            <path fill="#82c55e" d="M115.67,214.67c1.66,1.31,1.58,3.79-.07,5.1-.01,0-.02.02-.04.03-8.21,6.61-23.82,18.99-30.13,25.06-.31.3-.61.63-.89.97-1.06,1.26-2.92,1.46-4.28.53-16.56-11.36-28.38-27.06-32.08-44.27-.42-1.97,1-3.86,3.02-3.94l45.98-1.72c.65-.02,1.31.14,1.85.5,3.87,2.58,9.98,12.46,16.64,17.73Z" />
+            <g fill="none" stroke="#d3e2f6" stroke-width="8.06" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M86.58,253.03c53.45,29.01,126.88,9.99,147.02-39.71,16.61-40.99-16.81-83.76-69.96-91.69-18.62-2.78-50.18,4.77-62.25-21.42-12.96-28.1,34.5-52.72,65.34-35.35,8.35,4.7,15.9,19.57,20.15,21.07l50.52-.12c-2.12-19.6-14.78-37.93-33.4-50.86-27.32-18.96-72.47-23-104.56-9.82-72.9,29.93-69.78,111.12,6.8,133.68,29.16,8.59,50.68-1.6,68.3,13.6,25.65,22.13-3.34,59.59-45.63,49.57-2.35-.56-12.44-3.71-13.59-4.42-4.31-2.68-14.2-18.52-18.15-19.82l-49.71.53c.84,18.97,13.99,37.05,31.18,49.91,2.64,1.97,5.03,3.26,7.96,4.85Z" />
+                <path d="M201.1,37.96c-6.52,5.85-22.55,17.67-30.99,23.99" />
+                <path d="M115.1,217.74c-11.17,9.03-21.33,18.93-32.6,27.87" />
+            </g>
+        </symbol>
+    </defs>
+</svg>
+
+<div id="viewport">
+    <div id="stage">
+        <canvas id="bg" width="1600" height="900"></canvas>
+        <div class="vignette"></div>
+
+        <div class="top-progress"><i id="progressBar"></i></div>
+
+        <header class="hud">
+            <div class="hud-left" id="hudLeft">
+                <svg class="hud-logo" viewBox="0 0 283.46 283.46" aria-hidden="true"><use href="#logo-mark" width="283.46" height="283.46" /></svg>
+                <span class="hud-brand">SOLELY</span>
+                <span class="hud-sep">/</span>
+                <span class="hud-sub">工作原理</span>
+            </div>
+            <div class="hud-right" id="hudRight">
+                <span class="hud-idx" id="hudIdx">01</span>
+                <span class="hud-total">/ 05</span>
+                <span class="hud-name" id="hudName">写模板</span>
+            </div>
+        </header>
+
+        <!-- ============ 场景 0：开场 ============ -->
+        <section class="scene" id="s-intro">
+            <div class="intro-wrap">
+                <div class="logo-box">
+                    <div class="intro-halo" id="introHalo"></div>
+                    <div class="intro-orbit" id="introOrbit"><i></i><i></i><i></i></div>
+                    <svg class="intro-logo" id="introLogo" viewBox="0 0 283.46 283.46" aria-hidden="true"><use href="#logo-mark" width="283.46" height="283.46" /></svg>
+                </div>
+                <h1 class="intro-title" id="introTitle">Solely</h1>
+                <p class="intro-tag" id="introTag">轻量级 Web 组件框架</p>
+                <div class="intro-chips" id="introChips">
+                    <span class="chip">AST 编译</span>
+                    <span class="chip">零运行时依赖</span>
+                    <span class="chip">响应式</span>
+                    <span class="chip">Web Components</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ 场景 1：写模板 ============ -->
+        <section class="scene" id="s-template">
+            <div class="scene-head">
+                <div class="kicker"><b>01</b><i></i><span>写模板</span></div>
+                <h2>像写 HTML 一样，描述你的组件</h2>
+            </div>
+            <div class="editor">
+                <div class="ed-bar">
+                    <span class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+                    <span class="ed-tab">counter.ts</span>
+                    <span class="ed-meta">TypeScript · my-counter</span>
+                </div>
+                <div class="ed-body" id="edBody">
+                    <div class="ed-glow" id="edGlow"><span class="glow-tag">template</span></div>
+                    <div class="ed-code" id="edCode"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ 场景 2：编译 ============ -->
+        <section class="scene" id="s-compile">
+            <div class="scene-head">
+                <div class="kicker"><b>02</b><i></i><span>编译</span></div>
+                <h2>构建期：模板 → AST → IR → 函数表</h2>
+            </div>
+            <div class="pipe">
+                <div class="card" id="pc0">
+                    <div class="card-head"><span class="card-no">01</span><span class="card-name">模板</span><span class="card-badge">template</span></div>
+                    <div class="card-check">✓</div>
+                    <div class="card-body">
+                        <div class="tpl-line" data-at="15.85"><span class="c-key">template</span><span class="c-pun">: </span><span class="c-str">`</span></div>
+                        <div class="tpl-line" data-at="15.95"><span class="c-txt">  </span><span class="c-tag">&lt;h2&gt;</span><span class="c-txt">计数: </span><span class="c-interp">{{ $data.count }}</span><span class="c-tag">&lt;/h2&gt;</span></div>
+                        <div class="tpl-line" data-at="16.05"><span class="c-txt">  </span><span class="c-tag">&lt;button</span><span class="c-attr"> @click</span><span class="c-pun">=</span><span class="c-str">"this.increase()"</span><span class="c-tag">&gt;</span></div>
+                        <div class="tpl-line" data-at="16.15"><span class="c-txt">    +1</span></div>
+                        <div class="tpl-line" data-at="16.25"><span class="c-txt">  </span><span class="c-tag">&lt;/button&gt;</span></div>
+                        <div class="tpl-line" data-at="16.35"><span class="c-str">`</span></div>
+                    </div>
+                    <div class="card-foot" data-at="16.55">// 模板字符串，编译期处理</div>
+                </div>
+
+                <div class="arrow" id="ar0">
+                    <svg width="38" height="20" viewBox="0 0 38 20" fill="none" aria-hidden="true">
+                        <path d="M1 10 H29" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" />
+                        <path d="M28 4.5 L34 10 L28 15.5" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <i class="spark"></i>
+                </div>
+
+                <div class="card" id="pc1">
+                    <div class="card-head"><span class="card-no">02</span><span class="card-name">AST</span><span class="card-badge">parseHtml</span></div>
+                    <div class="card-check">✓</div>
+                    <div class="card-body">
+                        <div class="ast-head" data-at="17.04">ASTNode[] <span class="c-pun">·</span> parseHtml(template)</div>
+                        <div class="ast-row" data-at="17.14"><span class="ag">├</span><span class="chip-t el">Element</span><span class="av">tag: "h2"</span></div>
+                        <div class="ast-row" data-at="17.30"><span class="ag">│&nbsp;└</span><span class="chip-t tx">Text</span><span class="av">"计数: {{ $data.count }}"</span></div>
+                        <div class="ast-row" data-at="17.46"><span class="ag">└</span><span class="chip-t el">Element</span><span class="av">tag: "button"</span></div>
+                        <div class="ast-row" data-at="17.62"><span class="ag">&nbsp;&nbsp;├</span><span class="chip-t at">Attr</span><span class="av">key: "@click"</span></div>
+                        <div class="ast-row" data-at="17.78"><span class="ag">&nbsp;&nbsp;└</span><span class="chip-t tx">Text</span><span class="av">"+1"</span></div>
+                    </div>
+                    <div class="card-foot" data-at="18.0">// ASTNode · type: 0 Element / 1 Text</div>
+                </div>
+
+                <div class="arrow" id="ar1">
+                    <svg width="38" height="20" viewBox="0 0 38 20" fill="none" aria-hidden="true">
+                        <path d="M1 10 H29" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" />
+                        <path d="M28 4.5 L34 10 L28 15.5" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <i class="spark"></i>
+                </div>
+
+                <div class="card" id="pc2">
+                    <div class="card-head"><span class="card-no">03</span><span class="card-name">IR</span><span class="card-badge">buildIR</span></div>
+                    <div class="card-check">✓</div>
+                    <div class="card-body" id="irBody"></div>
+                    <div class="card-foot" data-at="20.45">t 类型 · d 动态 · g 标签 · f 函数ID
+a 属性 · c 子节点 · k 属性名</div>
+                </div>
+
+                <div class="arrow" id="ar2">
+                    <svg width="38" height="20" viewBox="0 0 38 20" fill="none" aria-hidden="true">
+                        <path d="M1 10 H29" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" />
+                        <path d="M28 4.5 L34 10 L28 15.5" stroke="rgba(130,165,220,.28)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <i class="spark"></i>
+                </div>
+
+                <div class="card" id="pc3">
+                    <div class="card-head"><span class="card-no">04</span><span class="card-name">渲染函数</span><span class="card-badge">genFunction</span></div>
+                    <div class="card-check">✓</div>
+                    <div class="card-body" id="fnBody"></div>
+                    <div class="card-foot" data-at="22.72">// 构建产物：IR + fns[] 函数表</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ 场景 3：渲染 + 响应式 ============ -->
+        <section class="scene" id="s-app">
+            <div class="scene-head">
+                <div class="head-phase" id="headA">
+                    <div class="kicker"><b>03</b><i></i><span>渲染</span></div>
+                    <h2>浏览器里，IR 挂载成真实 DOM</h2>
+                </div>
+                <div class="head-phase" id="headB">
+                    <div class="kicker"><b>04</b><i></i><span>响应式</span></div>
+                    <h2>数据一变，只更新那一个文本节点</h2>
+                </div>
+            </div>
+
+            <div class="browser">
+                <div class="br-bar">
+                    <span class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+                    <span class="br-url"><i></i>localhost:5173</span>
+                    <span class="br-tab">my-counter</span>
+                </div>
+                <div class="br-view">
+                    <div class="app-card" id="appCard">
+                        <span class="app-host-tag">my-counter</span>
+                        <h3 class="app-h2" id="appH2">
+                            <span class="app-prefix">计数: </span><span class="app-num" id="appNum">0</span>
+                            <span class="app-ghost" id="ghost1">+1</span>
+                            <span class="app-ghost" id="ghost2">+2</span>
+                        </h3>
+                        <div class="btn-wrap" id="btnWrap">
+                            <button class="app-btn" id="appBtn" type="button">+1</button>
+                            <i class="ripple" data-r="36.35"></i>
+                            <i class="ripple" data-r="38.95"></i>
+                            <i class="ripple" data-r="39.2"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="side">
+                <div class="panel dom-panel">
+                    <div class="panel-head"><span class="panel-title">DOM 树</span><span class="panel-badge">真实节点</span></div>
+                    <div class="dom-tree" id="domTree">
+                        <div class="drow" data-node="0"><span class="dguide"></span><span class="dtag host">my-counter</span></div>
+                        <div class="drow" data-node="1"><span class="dguide">├</span><span class="dtag el">h2</span></div>
+                        <div class="drow" data-node="2" id="domTextRow"><span class="dguide">│&nbsp;└</span><span class="dtag tx">#text</span><span class="dval" id="domTextVal">"计数: 0"</span></div>
+                        <div class="drow" data-node="3"><span class="dguide">└</span><span class="dtag el">button</span></div>
+                        <div class="drow" data-node="4"><span class="dguide">&nbsp;&nbsp;├</span><span class="dtag attr">@click</span><span class="dval">this.increase()</span></div>
+                        <div class="drow" data-node="5"><span class="dguide">&nbsp;&nbsp;└</span><span class="dtag tx">#text</span><span class="dval">"+1"</span></div>
+                    </div>
+                </div>
+
+                <div class="panel mount-panel" id="mountPanel">
+                    <div class="panel-head"><span class="panel-title">挂载</span><span class="panel-badge">renderIR</span></div>
+                    <div class="panel-body">
+                        <div class="mount-call"><span class="c-fn">renderIR</span><span class="c-pun">(</span><span class="c-var">ir</span><span class="c-pun">, </span><span class="c-var">ctx</span><span class="c-pun">)</span></div>
+                        <div class="mount-bar"><i id="mountBar"></i></div>
+                        <div class="mount-count"><span id="mountCount">0</span> / 5 节点已挂载</div>
+                    </div>
+                </div>
+
+                <div class="panel pipe-panel" id="pipePanel">
+                    <div class="panel-head"><span class="panel-title">更新管线</span><span class="panel-badge">queueMicrotask</span></div>
+                    <div class="prows" id="prows">
+                        <div class="pline"></div>
+                        <i class="ppulse" id="pipePulse"></i>
+                        <div class="prow" id="pr1">
+                            <span class="pdot"></span>
+                            <div class="ptext">
+                                <div class="pmain"><span class="c-attr">@click</span> → <span class="c-fn">this.increase</span>()</div>
+                                <div class="psub">点击事件触发</div>
+                            </div>
+                        </div>
+                        <div class="prow" id="pr2">
+                            <span class="pdot"></span>
+                            <div class="ptext">
+                                <div class="pmain"><span class="c-var">this.$data</span>.count<span class="c-pun">++</span></div>
+                                <div class="psub">observe 代理拦截写入</div>
+                            </div>
+                        </div>
+                        <div class="prow" id="pr3">
+                            <span class="pdot"></span>
+                            <div class="ptext">
+                                <div class="pmain"><span class="c-fn">#scheduleRefresh</span>()</div>
+                                <div class="psub">queueMicrotask 合并刷新</div>
+                            </div>
+                            <span class="pstate" id="prState3">2 次写入 → 1 次刷新</span>
+                        </div>
+                        <div class="prow" id="pr4">
+                            <span class="pdot"></span>
+                            <div class="ptext">
+                                <div class="pmain"><span class="c-fn">#doRefresh</span>() → <span class="c-var">renderIR</span></div>
+                                <div class="psub">只 patch 变化的文本节点</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cursor" id="cursor">
+                <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 3l14 8-6.5 1.6L9.5 19z" fill="#fff" stroke="#0b1220" stroke-width="1.6" stroke-linejoin="round" />
+                </svg>
+            </div>
+        </section>
+
+        <!-- ============ 场景 4：收尾 ============ -->
+        <section class="scene" id="s-outro">
+            <div class="outro">
+                <div class="outro-brand" data-at="45.72">
+                    <svg viewBox="0 0 283.46 283.46" aria-hidden="true"><use href="#logo-mark" width="283.46" height="283.46" /></svg>
+                    <span class="outro-word">Solely</span>
+                </div>
+                <p class="outro-tag" data-at="46.15">轻量级 Web 组件框架 · 从模板到 DOM 的最短路径</p>
+                <div class="outro-stats">
+                    <div class="stat" data-at="46.6"><b>0</b><span>运行时依赖</span></div>
+                    <div class="stat" data-at="46.72"><b>1800+</b><span>单元测试</span></div>
+                    <div class="stat" data-at="46.84"><b>90%+</b><span>测试覆盖率</span></div>
+                    <div class="stat" data-at="46.96"><b>TS</b><span>全量类型</span></div>
+                </div>
+                <div class="outro-install" data-at="47.35"><span class="prompt">$</span> npm install solely <span class="ver">v0.9.2 · MIT</span></div>
+                <div class="outro-foot" data-at="47.75">github.com/solelyjs/solely</div>
+            </div>
+        </section>
+
+        <div id="caption"><span id="captionText"></span></div>
+    </div>
+</div>
+
+<!-- ---------- 控制条 ---------- -->
+<footer id="controls">
+    <button class="ctl-btn" id="btnPlay" title="播放 / 暂停（空格）" aria-label="播放或暂停">
+        <svg id="icoPause" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1.5" width="3.4" height="11" rx="1" fill="currentColor" /><rect x="8.6" y="1.5" width="3.4" height="11" rx="1" fill="currentColor" /></svg>
+        <svg id="icoPlay" class="hide" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.2 1.8v10.4c0 .6.7 1 1.2.7l8-5.2c.5-.3.5-1 0-1.3l-8-5.2c-.5-.4-1.2 0-1.2.6Z" fill="currentColor" /></svg>
+    </button>
+    <button class="ctl-btn" id="btnRestart" title="重播（R）" aria-label="重播">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><path d="M2.2 2.4v3.4h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <div class="time"><span id="tCur">00:00.0</span><span class="sep">/</span><span id="tDur">00:54.0</span></div>
+    <div class="scrub">
+        <div class="scrub-track"><div class="scrub-fill" id="scrubFill"></div><div class="scrub-ticks" id="scrubTicks"></div></div>
+        <div class="scrub-thumb" id="scrubThumb"></div>
+        <input type="range" id="range" min="0" max="54" step="0.01" value="0" aria-label="进度" />
+    </div>
+    <button class="ctl-text" id="btnSpeed" title="播放速度">1×</button>
+    <button class="ctl-text on" id="btnLoop" title="循环播放（L）">循环</button>
+</footer>
+
+<script>
+(function () {
+    'use strict';
+
+    /* ================= 工具函数 ================= */
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const lerp = (a, b, p) => a + (b - a) * p;
+    const seg = (t, a, b) => clamp((t - a) / (b - a));
+    const easeOutCubic = p => 1 - Math.pow(1 - p, 3);
+    const easeOutQuad = p => 1 - (1 - p) * (1 - p);
+    const easeInOutCubic = p => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+    const easeOutBack = p => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const rand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+    const DUR = 54.0;
+    const params = new URLSearchParams(location.search);
+    const STILL = params.has('still');
+    const NO_CTRL = STILL || params.has('clean');
+
+    const stage = $('#stage');
+    const viewport = $('#viewport');
+    const controls = $('#controls');
+    let scale = 1;
+
+    function fit() {
+        const vw = innerWidth, vh = innerHeight;
+        const ctrl = NO_CTRL ? 0 : 52;
+        scale = Math.min(vw / 1600, (vh - ctrl) / 900);
+        stage.style.transform = 'scale(' + scale + ')';
+    }
+
+    /* ================= 场景时间表 ================= */
+    const SCENES = [
+        { el: $('#s-intro'), start: 0, end: 6.5, fin: 0.7, fout: 0.7 },
+        { el: $('#s-template'), start: 6.5, end: 15.5, fin: 0.55, fout: 0.55 },
+        { el: $('#s-compile'), start: 15.5, end: 26.5, fin: 0.55, fout: 0.55 },
+        { el: $('#s-app'), start: 26.5, end: 45.5, fin: 0.55, fout: 0.55 },
+        { el: $('#s-outro'), start: 45.5, end: 54.0, fin: 0.7, fout: 0.8 }
+    ];
+
+    function updateScenes(t) {
+        for (const sc of SCENES) {
+            const inP = seg(t, sc.start, sc.start + sc.fin);
+            const outP = seg(t, sc.end - sc.fout, sc.end);
+            const op = Math.min(inP, 1 - outP);
+            if (op <= 0.001) {
+                sc.el.style.visibility = 'hidden';
+                sc.el.style.opacity = '0';
+            } else {
+                sc.el.style.visibility = 'visible';
+                sc.el.style.opacity = String(op);
+                sc.el.style.transform = 'translateY(' + ((1 - easeOutCubic(inP)) * 16 - easeOutQuad(outP) * 16) + 'px)';
+            }
+        }
+    }
+
+    /* ================= 背景（Canvas 2D） ================= */
+    const bgCv = $('#bg');
+    const bgCtx = bgCv.getContext('2d');
+    const gridCv = document.createElement('canvas');
+    gridCv.width = 1600; gridCv.height = 900;
+    (function () {
+        const g = gridCv.getContext('2d');
+        g.fillStyle = 'rgba(140,175,230,0.085)';
+        for (let y = 24; y < 900; y += 40) {
+            for (let x = 24; x < 1600; x += 40) {
+                g.beginPath(); g.arc(x, y, 1.15, 0, 6.2832); g.fill();
+            }
+        }
+    })();
+    const ORBS = [
+        { cx: 300, cy: 260, ax: 90, ay: 50, sp: 0.11, ph: 0.4, r: 560, c: [253, 206, 84], a: 0.10 },
+        { cx: 1260, cy: 640, ax: 110, ay: 60, sp: 0.09, ph: 2.1, r: 600, c: [242, 125, 113], a: 0.09 },
+        { cx: 1120, cy: 180, ax: 80, ay: 40, sp: 0.13, ph: 4.0, r: 520, c: [129, 207, 244], a: 0.10 },
+        { cx: 420, cy: 720, ax: 70, ay: 40, sp: 0.10, ph: 5.2, r: 500, c: [130, 197, 94], a: 0.05 }
+    ];
+    function drawBG(t) {
+        bgCtx.clearRect(0, 0, 1600, 900);
+        const g0 = bgCtx.createLinearGradient(0, 0, 0, 900);
+        g0.addColorStop(0, '#070c17'); g0.addColorStop(1, '#05080f');
+        bgCtx.fillStyle = g0; bgCtx.fillRect(0, 0, 1600, 900);
+        for (const o of ORBS) {
+            const x = o.cx + Math.cos(t * o.sp + o.ph) * o.ax;
+            const y = o.cy + Math.sin(t * o.sp * 1.3 + o.ph) * o.ay;
+            const gr = bgCtx.createRadialGradient(x, y, 0, x, y, o.r);
+            gr.addColorStop(0, 'rgba(' + o.c[0] + ',' + o.c[1] + ',' + o.c[2] + ',' + o.a + ')');
+            gr.addColorStop(1, 'rgba(' + o.c[0] + ',' + o.c[1] + ',' + o.c[2] + ',0)');
+            bgCtx.fillStyle = gr;
+            bgCtx.beginPath(); bgCtx.arc(x, y, o.r, 0, 6.2832); bgCtx.fill();
+        }
+        bgCtx.drawImage(gridCv, 0, 0);
+        for (let i = 0; i < 64; i++) {
+            const x0 = rand(i + 1) * 1600, y0 = rand(i + 101) * 900;
+            const sp = 5 + rand(i + 201) * 14, r = 0.8 + rand(i + 301) * 1.5;
+            const y = ((y0 - t * sp) % 900 + 900) % 900;
+            const x = x0 + Math.sin(t * 0.35 + i * 1.7) * 26;
+            const tw = 0.55 + 0.45 * Math.sin(t * 1.2 + i * 2.3);
+            const c = rand(i + 401) < 0.12 ? [253, 206, 84] : (rand(i + 501) < 0.5 ? [129, 207, 244] : [200, 220, 250]);
+            bgCtx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + ((0.10 + rand(i + 601) * 0.28) * tw) + ')';
+            bgCtx.beginPath(); bgCtx.arc(x, y, r, 0, 6.2832); bgCtx.fill();
+        }
+    }
+
+    /* ================= 场景 0：开场 ================= */
+    const introLogo = $('#introLogo'), introHalo = $('#introHalo'), introOrbit = $('#introOrbit');
+    const introTitle = $('#introTitle'), introTag = $('#introTag');
+    const introChips = $$('#introChips .chip');
+    const introWrap = $('#s-intro .intro-wrap');
+
+    function updateIntro(t) {
+        const p = easeOutCubic(seg(t, 0.2, 1.0));
+        introLogo.style.opacity = String(p);
+        introLogo.style.transform = 'translateY(' + (Math.sin(t * 0.9) * 5) + 'px) scale(' + (0.8 + 0.2 * p) + ')';
+        introHalo.style.opacity = String(p * (0.85 + 0.15 * Math.sin(t * 1.6)));
+        introOrbit.style.opacity = String(p * 0.9);
+        introOrbit.style.transform = 'rotate(' + (t * 16) + 'deg)';
+
+        const pt = easeOutCubic(seg(t, 1.0, 1.55));
+        introTitle.style.opacity = String(pt);
+        introTitle.style.transform = 'translateY(' + ((1 - pt) * 22) + 'px)';
+        const pg = easeOutCubic(seg(t, 1.35, 1.9));
+        introTag.style.opacity = String(pg);
+        introTag.style.transform = 'translateY(' + ((1 - pg) * 14) + 'px)';
+
+        introChips.forEach((c, i) => {
+            const at = 1.9 + i * 0.11;
+            const pc = seg(t, at, at + 0.42);
+            c.style.opacity = String(seg(t, at, at + 0.24));
+            c.style.transform = 'translateY(' + ((1 - easeOutCubic(pc)) * 12) + 'px) scale(' + (0.9 + 0.1 * easeOutBack(pc)) + ')';
+        });
+
+        const out = easeOutQuad(seg(t, 5.8, 6.5));
+        introWrap.style.transform = 'translateY(' + (-26 * out) + 'px) scale(' + (1 - 0.02 * out) + ')';
+    }
+
+    /* ================= 场景 1：写模板（打字机） ================= */
+    const CODE = [
+        [['@CustomElement', 'c-fn'], ['({', 'c-pun']],
+        [['  tagName', 'c-key'], [': ', 'c-pun'], ["'my-counter'", 'c-str'], [',', 'c-pun']],
+        [['  template', 'c-key'], [': ', 'c-pun'], ['`', 'c-str']],
+        [['    ', ''], ['<h2>', 'c-tag'], ['计数: ', 'c-txt'], ['{{ $data.count }}', 'c-interp'], ['</h2>', 'c-tag']],
+        [['    ', ''], ['<button', 'c-tag'], [' @click', 'c-attr'], ['=', 'c-pun'], ['"this.increase()"', 'c-str'], ['>', 'c-tag'], ['+1', 'c-txt'], ['</button>', 'c-tag']],
+        [['  ', ''], ['`', 'c-str'], [',', 'c-pun']],
+        [['})', 'c-pun']],
+        [['export ', 'c-kw'], ['class ', 'c-kw'], ['MyCounter', 'c-type'], [' extends ', 'c-kw'], ['BaseElement', 'c-type'], ['<', 'c-pun'], ['CounterData', 'c-type'], ['> {', 'c-pun']],
+        [['  ', ''], ['constructor', 'c-fn'], ['() {', 'c-pun']],
+        [['    ', ''], ['super', 'c-kw'], ['({ ', 'c-pun'], ['count', 'c-key'], [': ', 'c-pun'], ['0', 'c-num'], [' });', 'c-pun']],
+        [['  }', 'c-pun']],
+        [],
+        [['  ', ''], ['increase', 'c-fn'], ['() {', 'c-pun']],
+        [['    ', ''], ['this', 'c-kw'], ['.', 'c-pun'], ['$data', 'c-var'], ['.', 'c-pun'], ['count', 'c-key'], ['++', 'c-pun'], [';', 'c-pun']],
+        [['  }', 'c-pun']],
+        [['}', 'c-pun']]
+    ];
+    const lineLens = CODE.map(tokens => tokens.map(tk => tk[0]).join('').length);
+    const TOTAL_CHARS = lineLens.reduce((a, b) => a + b, 0);
+
+    function buildCodeHtml(n, caretOn) {
+        const counts = [];
+        let remain = n;
+        for (let li = 0; li < CODE.length; li++) {
+            const take = Math.min(remain, lineLens[li]);
+            counts.push(take);
+            remain -= take;
+        }
+        let caretLine = CODE.length - 1;
+        for (let li = 0; li < CODE.length; li++) {
+            if (counts[li] < lineLens[li]) { caretLine = li; break; }
+        }
+        let html = '';
+        for (let li = 0; li < CODE.length; li++) {
+            let left = counts[li];
+            let inner = '';
+            for (const tk of CODE[li]) {
+                if (left <= 0) break;
+                const part = tk[0].slice(0, left);
+                inner += tk[1] ? '<span class="' + tk[1] + '">' + esc(part) + '</span>' : esc(part);
+                left -= part.length;
+            }
+            if (li === caretLine) inner += '<span class="caret" style="opacity:' + (caretOn ? 1 : 0.12) + '"></span>';
+            html += '<div class="cl' + (li >= 2 && li <= 5 ? ' hl' : '') + '">' + (inner || '&#8203;') + '</div>';
+        }
+        return html;
+    }
+
+    const edCode = $('#edCode'), edGlow = $('#edGlow'), edBody = $('#edBody');
+    let codeKey = '';
+    function updateTemplate(t) {
+        const p = seg(t, 7.45, 12.1);
+        const n = Math.floor(p * TOTAL_CHARS + 0.0001);
+        const caretOn = ((t * 1.7) % 1) < 0.6;
+        const key = n + (caretOn ? '1' : '0');
+        if (key !== codeKey) {
+            codeKey = key;
+            edCode.innerHTML = buildCodeHtml(n, caretOn);
+        }
+        const bandIn = easeOutCubic(seg(t, 12.4, 12.8));
+        const bandOut = seg(t, 14.95, 15.35);
+        edGlow.style.opacity = String(bandIn * (1 - bandOut));
+        edGlow.style.transform = 'translateX(' + ((1 - bandIn) * -10) + 'px)';
+        edBody.classList.toggle('focus', t >= 12.55 && t < 15.0);
+    }
+
+    /* ================= 场景 2：编译 ================= */
+    const HL_RE = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(function|const|return|export|class|extends|this|new|super)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)(?=\s*:)|([{}()\[\]])/g;
+    function hl(src) {
+        let out = '', last = 0, m;
+        HL_RE.lastIndex = 0;
+        while ((m = HL_RE.exec(src))) {
+            out += esc(src.slice(last, m.index));
+            if (m[1]) out += '<span class="c-com">' + esc(m[1]) + '</span>';
+            else if (m[2]) out += '<span class="c-str">' + esc(m[2]) + '</span>';
+            else if (m[3]) out += '<span class="c-kw">' + esc(m[3]) + '</span>';
+            else if (m[4]) out += '<span class="c-num">' + esc(m[4]) + '</span>';
+            else if (m[5]) out += '<span class="c-fn">' + esc(m[5]) + '</span>';
+            else if (m[6]) out += '<span class="c-key">' + esc(m[6]) + '</span>';
+            else if (m[7]) out += '<span class="c-pun">' + esc(m[7]) + '</span>';
+            last = HL_RE.lastIndex;
+        }
+        out += esc(src.slice(last));
+        return out;
+    }
+
+    const IR_LINES = [
+        '{',
+        '  t: "root", v: "1.2.0",',
+        '  fns: [ fn1, fn2 ],',
+        '  n: [',
+        '    { t: 0, g: "h2", c: [',
+        '      { t: 1, d: 1, f: 1 }',
+        '    ]},',
+        '    { t: 0, d: 1, g: "button",',
+        '      a: [{ k: "@click", f: 2 }] }',
+        '  ]',
+        '}'
+    ];
+    const FN_LINES = [
+        "// genFunction('template', …)",
+        'function (loops) {',
+        '  const { $data } = this;',
+        '  return `计数: ${$data.count}`;',
+        '}',
+        '',
+        "// genFunction('handler', …)",
+        'function (event, loops) {',
+        '  const { $data } = this;',
+        '  this.increase();',
+        '}'
+    ];
+    (function buildCodeCards() {
+        const irBody = $('#irBody');
+        irBody.innerHTML = IR_LINES.map((line, i) =>
+            '<div class="ln" data-at="' + (19.22 + i * 0.09).toFixed(2) + '">' + (line ? hl(line) : '&nbsp;') + '</div>'
+        ).join('');
+        const fnBody = $('#fnBody');
+        fnBody.innerHTML = FN_LINES.map((line, i) =>
+            '<div class="ln" data-at="' + (21.32 + i * 0.11).toFixed(2) + '">' + (line ? hl(line) : '&nbsp;') + '</div>'
+        ).join('');
+    })();
+
+    const pipeCards = [
+        { el: $('#pc0'), at: 15.8 },
+        { el: $('#pc1'), at: 17.0 },
+        { el: $('#pc2'), at: 19.1 },
+        { el: $('#pc3'), at: 21.2 }
+    ];
+    const pipeArrows = [
+        { el: $('#ar0'), a: 16.5, b: 17.0 },
+        { el: $('#ar1'), a: 18.6, b: 19.1 },
+        { el: $('#ar2'), a: 20.7, b: 21.2 }
+    ];
+    function updateCompile(t) {
+        for (const c of pipeCards) {
+            c.el.classList.toggle('on', t >= c.at);
+            c.el.classList.toggle('done', t >= c.at + 0.9);
+        }
+        for (const a of pipeArrows) {
+            const p = seg(t, a.a, a.b);
+            const spark = a.el.querySelector('.spark');
+            const active = t >= a.a && t <= a.b;
+            spark.style.opacity = active ? String(Math.sin(Math.PI * p)) : '0';
+            spark.style.left = (p * 100) + '%';
+            a.el.classList.toggle('lit', t >= a.b);
+        }
+    }
+
+    /* ================= 场景 3：渲染 + 响应式 ================= */
+    const app = {
+        card: $('#appCard'), h2: $('#appH2'), btn: $('#appBtn'), num: $('#appNum'),
+        ghosts: [$('#ghost1'), $('#ghost2')],
+        rows: $$('#domTree .drow'),
+        rowTimes: [27.8, 28.2, 28.35, 28.8, 28.8, 28.95],
+        textRow: $('#domTextRow'), textVal: $('#domTextVal'),
+        mountPanel: $('#mountPanel'), pipePanel: $('#pipePanel'),
+        mountBar: $('#mountBar'), mountCount: $('#mountCount'),
+        headA: $('#headA'), headB: $('#headB'),
+        cursor: $('#cursor'), btnWrap: $('#btnWrap'),
+        ripples: $$('.ripple'),
+        prow: [null, $('#pr1'), $('#pr2'), $('#pr3'), $('#pr4')],
+        pulse: $('#pipePulse'),
+        state3: $('#prState3')
+    };
+    const ROW_ON = [
+        null,
+        t => (t >= 36.35 && t < 38.45) || (t >= 38.95 && t < 44.6),
+        t => (t >= 36.70 && t < 38.45) || (t >= 39.08 && t < 44.6),
+        t => (t >= 37.05 && t < 38.45) || (t >= 39.28 && t < 44.6),
+        t => (t >= 37.45 && t < 38.45) || (t >= 39.80 && t < 44.6)
+    ];
+    const PULSES = [{ a: 36.35, b: 37.5 }, { a: 38.95, b: 39.85 }];
+    const CLICKS = [36.35, 38.95, 39.2];
+
+    let rowCenters = null;
+    function measurePipe() {
+        rowCenters = [1, 2, 3, 4].map(i => {
+            const el = app.prow[i];
+            return el.offsetTop + el.offsetHeight / 2;
+        });
+    }
+
+    function countAt(t) {
+        return t < 37.85 ? 0 : (t < 40.05 ? 1 : 3);
+    }
+    function ghostFx(el, t, at) {
+        const p = seg(t, at, at + 0.95);
+        const vis = t >= at && t < at + 0.95;
+        let op = 0;
+        if (vis) op = p < 0.14 ? p / 0.14 : (1 - (p - 0.14) / 0.86);
+        el.style.opacity = String(op * 0.95);
+        el.style.transform = 'translate(' + (8 + p * 16) + 'px,' + (-p * 56) + 'px)';
+    }
+
+    function updateApp(t) {
+        /* 标题切换 */
+        const hb = easeOutCubic(seg(t, 34.25, 34.75));
+        app.headA.style.opacity = String(1 - hb);
+        app.headA.style.transform = 'translateY(' + (-10 * hb) + 'px)';
+        app.headB.style.opacity = String(hb);
+        app.headB.style.transform = 'translateY(' + ((1 - hb) * 10) + 'px)';
+
+        /* 挂载：卡片 / 标题 / 按钮 */
+        const pm = easeOutCubic(seg(t, 27.8, 28.2));
+        app.card.style.opacity = String(pm);
+        app.card.style.transform = 'translateY(' + ((1 - pm) * 10) + 'px) scale(' + (0.94 + 0.06 * pm) + ')';
+        const ph = easeOutCubic(seg(t, 28.2, 28.5));
+        app.h2.style.opacity = String(ph);
+        app.h2.style.transform = 'translateY(' + ((1 - ph) * 12) + 'px)';
+
+        /* 点击按压 */
+        let press = 0;
+        for (const c of CLICKS) {
+            const p = seg(t, c - 0.07, c + 0.17);
+            if (p > 0 && p < 1) press = Math.max(press, Math.sin(Math.PI * p));
+        }
+        const pb = seg(t, 28.8, 29.15);
+        app.btn.style.opacity = String(clamp(pb * 2.2));
+        app.btn.style.transform = 'scale(' + ((0.7 + 0.3 * easeOutBack(pb)) * (1 - 0.05 * press)) + ')';
+
+        /* 计数与弹跳 */
+        const num = countAt(t);
+        app.num.textContent = String(num);
+        const popA = (t >= 37.85 && t < 38.45) ? Math.sin(Math.PI * seg(t, 37.85, 38.45)) : 0;
+        const popB = (t >= 40.05 && t < 40.75) ? Math.sin(Math.PI * seg(t, 40.05, 40.75)) : 0;
+        const pop = Math.max(popA * 0.8, popB);
+        app.num.style.transform = 'scale(' + (1 + 0.26 * pop) + ')';
+        app.num.style.filter = 'drop-shadow(0 0 ' + (14 + 14 * pop) + 'px rgba(253,206,84,' + (0.22 + 0.55 * pop) + '))';
+
+        ghostFx(app.ghosts[0], t, 37.85);
+        ghostFx(app.ghosts[1], t, 40.05);
+
+        /* DOM 树节点 */
+        const dimP = seg(t, 37.85, 38.12);
+        for (let i = 0; i < app.rows.length; i++) {
+            const row = app.rows[i];
+            const at = app.rowTimes[i];
+            const p = easeOutCubic(seg(t, at, at + 0.32));
+            let op = p;
+            if (i !== 2) op *= 1 - 0.58 * dimP;
+            row.style.opacity = String(op);
+            row.style.transform = 'translateX(' + ((1 - p) * -8) + 'px)';
+        }
+        app.textVal.textContent = '"计数: ' + num + '"';
+        const flash = Math.max(
+            t >= 37.85 ? 1 - seg(t, 37.85, 38.9) : 0,
+            t >= 40.05 ? 1 - seg(t, 40.05, 41.2) : 0
+        );
+        app.textRow.style.background = 'rgba(253,206,84,' + (0.2 * flash) + ')';
+        app.textRow.style.boxShadow = 'inset 0 0 0 1px rgba(253,206,84,' + (0.55 * flash) + ')';
+        app.textVal.style.color = 'rgb(' + Math.round(lerp(207, 253, flash)) + ',' + Math.round(lerp(220, 206, flash)) + ',' + Math.round(lerp(239, 84, flash)) + ')';
+
+        /* 挂载面板（阶段 A） */
+        const mpIn = easeOutCubic(seg(t, 27.1, 27.5));
+        const mpOut = seg(t, 34.2, 34.55);
+        app.mountPanel.style.opacity = String(mpIn * (1 - mpOut));
+        app.mountPanel.style.transform = 'translateY(' + ((1 - mpIn) * 14 - mpOut * 10) + 'px)';
+        let mounted = 0;
+        for (const x of [27.8, 28.2, 28.35, 28.8, 28.95]) if (t >= x) mounted++;
+        app.mountCount.textContent = String(mounted);
+        app.mountBar.style.width = (mounted / 5 * 100) + '%';
+
+        /* 更新管线（阶段 B） */
+        const ppIn = easeOutCubic(seg(t, 34.55, 35.05));
+        app.pipePanel.style.opacity = String(ppIn);
+        app.pipePanel.style.transform = 'translateY(' + ((1 - ppIn) * 16) + 'px)';
+        for (let i = 1; i <= 4; i++) app.prow[i].classList.toggle('on', ROW_ON[i](t));
+        app.state3.classList.toggle('show', t >= 39.5 && t < 44.8);
+        if (!rowCenters) measurePipe();
+        let pulseTop = 0, pulseOp = 0;
+        for (const pu of PULSES) {
+            if (t >= pu.a && t <= pu.b) {
+                const p = easeInOutCubic(seg(t, pu.a, pu.b));
+                pulseTop = lerp(rowCenters[0], rowCenters[3], p);
+                pulseOp = Math.min(1, Math.sin(Math.PI * seg(t, pu.a, pu.b)) * 2.2);
+            }
+        }
+        app.pulse.style.top = pulseTop + 'px';
+        app.pulse.style.opacity = String(pulseOp);
+
+        /* 水波纹 */
+        for (const rp of app.ripples) {
+            const r = parseFloat(rp.dataset.r);
+            const p = seg(t, r, r + 0.6);
+            const vis = t >= r && t < r + 0.6;
+            rp.style.opacity = vis ? String((1 - p) * 0.9) : '0';
+            rp.style.transform = 'translate(-50%,-50%) scale(' + (0.5 + p * 2.6) + ')';
+        }
+
+        /* 光标 */
+        const curIn = seg(t, 34.9, 35.2);
+        const curOut = seg(t, 41.7, 42.1);
+        app.cursor.style.opacity = String(curIn * (1 - curOut));
+        if (t > 34.8 && t < 44.5) {
+            const stageRect = stage.getBoundingClientRect();
+            const btnRect = app.btnWrap.getBoundingClientRect();
+            const bx = (btnRect.left + btnRect.width / 2 - stageRect.left) / scale;
+            const by = (btnRect.top + btnRect.height / 2 - stageRect.top) / scale;
+            const mv = easeInOutCubic(seg(t, 35.1, 36.1));
+            const cx = lerp(1230, bx - 2, mv), cy = lerp(765, by - 2, mv);
+            app.cursor.style.transform = 'translate(' + cx + 'px,' + cy + 'px) scale(' + (1 - 0.14 * press) + ')';
+        }
+    }
+
+    /* ================= data-at 元素渐入 ================= */
+    let reveals = [];
+    function collectReveals() {
+        reveals = $$('[data-at]').map(el => ({
+            el,
+            at: parseFloat(el.dataset.at),
+            dur: parseFloat(el.dataset.dur || '0.35'),
+            dy: parseFloat(el.dataset.dy || '10')
+        }));
+    }
+    function updateReveals(t) {
+        for (const r of reveals) {
+            const p = seg(t, r.at, r.at + r.dur);
+            const e = easeOutCubic(p);
+            r.el.style.opacity = String(e);
+            r.el.style.transform = 'translateY(' + ((1 - e) * r.dy) + 'px)';
+        }
+    }
+
+    /* ================= HUD / 字幕 / 进度 ================= */
+    const hudLeft = $('#hudLeft'), hudRight = $('#hudRight'), hudIdx = $('#hudIdx'), hudName = $('#hudName');
+    const CHAPTERS = [
+        { start: 6.5, idx: '01', name: '写模板' },
+        { start: 15.5, idx: '02', name: '编译' },
+        { start: 26.5, idx: '03', name: '渲染' },
+        { start: 34.5, idx: '04', name: '响应式' },
+        { start: 45.5, idx: '05', name: '收尾' }
+    ];
+    function updateHud(t) {
+        hudLeft.style.opacity = String(seg(t, 0.25, 0.9));
+        let ch = null;
+        for (const c of CHAPTERS) if (t >= c.start) ch = c;
+        if (!ch) {
+            hudRight.style.opacity = '0';
+        } else {
+            hudRight.style.opacity = String(seg(t, ch.start, ch.start + 0.5) * (1 - seg(t, 53.2, 53.8)));
+            if (hudIdx.textContent !== ch.idx) hudIdx.textContent = ch.idx;
+            if (hudName.textContent !== ch.name) hudName.textContent = ch.name;
+        }
+    }
+
+    const CAPTIONS = [
+        { a: 7.1, b: 14.8, text: '一个装饰器 + 一段模板，就是一个原生 Web Component' },
+        { a: 16.4, b: 26.0, text: '构建期完成解析与编译 —— 浏览器运行时零依赖' },
+        { a: 27.5, b: 34.0, text: 'renderIR 把 IR 挂载成真实 DOM' },
+        { a: 35.2, b: 38.55, text: '点击 +1：写入被 Proxy 拦截，刷新排进微任务队列' },
+        { a: 39.35, b: 45.0, text: '两次写入合并成一次刷新，只有那一个文本节点被更新' }
+    ];
+    const captionEl = $('#caption'), captionText = $('#captionText');
+    function updateCaption(t) {
+        let cap = null;
+        for (const c of CAPTIONS) if (t >= c.a && t <= c.b) cap = c;
+        if (!cap) { captionEl.style.opacity = '0'; return; }
+        if (captionText.textContent !== cap.text) captionText.textContent = cap.text;
+        const fi = easeOutCubic(seg(t, cap.a, cap.a + 0.4));
+        const fo = 1 - seg(t, cap.b - 0.4, cap.b);
+        captionEl.style.opacity = String(Math.min(fi, fo));
+        captionEl.style.transform = 'translate(-50%,' + ((1 - fi) * 8) + 'px)';
+    }
+
+    const progressBar = $('#progressBar');
+
+    /* ================= 主更新 ================= */
+    function update(t) {
+        t = clamp(t, 0, DUR);
+        updateScenes(t);
+        drawBG(t);
+        updateIntro(t);
+        updateTemplate(t);
+        updateCompile(t);
+        updateApp(t);
+        updateReveals(t);
+        updateHud(t);
+        updateCaption(t);
+        progressBar.style.width = (t / DUR * 100) + '%';
+        if (!STILL) syncControls(t);
+    }
+
+    /* ================= 控制条 ================= */
+    const range = $('#range'), scrubFill = $('#scrubFill'), scrubThumb = $('#scrubThumb');
+    const tCur = $('#tCur'), btnPlay = $('#btnPlay'), icoPlay = $('#icoPlay'), icoPause = $('#icoPause');
+    const btnSpeed = $('#btnSpeed'), btnLoop = $('#btnLoop');
+    let t = 0, playing = true, speed = 1, loopOn = true, lastNow = 0;
+
+    function fmt(s) {
+        const m = Math.floor(s / 60);
+        const ss = (s - m * 60).toFixed(1);
+        return String(m).padStart(2, '0') + ':' + ss.padStart(4, '0');
+    }
+    function syncControls(tv) {
+        const pct = tv / DUR;
+        range.value = String(tv);
+        scrubFill.style.width = (pct * 100) + '%';
+        scrubThumb.style.left = (pct * 100) + '%';
+        tCur.textContent = fmt(tv);
+    }
+    function syncPlayIcon() {
+        icoPlay.classList.toggle('hide', playing);
+        icoPause.classList.toggle('hide', !playing);
+    }
+
+    if (!NO_CTRL) {
+        $('#scrubTicks').innerHTML = CHAPTERS.map(c => '<i style="left:' + (c.start / DUR * 100) + '%"></i>').join('');
+        $('#tDur').textContent = fmt(DUR);
+
+        btnPlay.addEventListener('click', () => {
+            if (!playing && t >= DUR - 0.02) t = 0;
+            playing = !playing;
+            syncPlayIcon();
+        });
+        $('#btnRestart').addEventListener('click', () => {
+            t = 0; playing = true; syncPlayIcon();
+        });
+        range.addEventListener('input', () => {
+            t = parseFloat(range.value);
+            if (!playing) update(t);
+        });
+        btnSpeed.addEventListener('click', () => {
+            speed = speed === 1 ? 1.5 : (speed === 1.5 ? 2 : 1);
+            btnSpeed.textContent = speed + '×';
+        });
+        btnLoop.addEventListener('click', () => {
+            loopOn = !loopOn;
+            btnLoop.classList.toggle('on', loopOn);
+        });
+        document.addEventListener('keydown', e => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!playing && t >= DUR - 0.02) t = 0;
+                playing = !playing;
+                syncPlayIcon();
+            } else if (e.key === 'r' || e.key === 'R') {
+                t = 0; playing = true; syncPlayIcon();
+            } else if (e.key === 'l' || e.key === 'L') {
+                loopOn = !loopOn;
+                btnLoop.classList.toggle('on', loopOn);
+            } else if (e.key === 'ArrowLeft') {
+                t = clamp(t - (e.shiftKey ? 5 : 1.5), 0, DUR);
+                update(t);
+            } else if (e.key === 'ArrowRight') {
+                t = clamp(t + (e.shiftKey ? 5 : 1.5), 0, DUR);
+                update(t);
+            }
+        });
+    } else {
+        controls.style.display = 'none';
+        viewport.style.bottom = '0px';
+    }
+
+    function tick(now) {
+        requestAnimationFrame(tick);
+        if (!lastNow) lastNow = now;
+        const dt = Math.min(0.1, (now - lastNow) / 1000);
+        lastNow = now;
+        if (playing) {
+            t += dt * speed;
+            if (t >= DUR) {
+                if (loopOn) t = t % DUR;
+                else { t = DUR; playing = false; syncPlayIcon(); }
+            }
+        }
+        update(t);
+    }
+
+    /* ================= 初始化 ================= */
+    collectReveals();
+    fit();
+    addEventListener('resize', fit);
+
+    window.__seek = function (s) {
+        t = clamp(parseFloat(s) || 0, 0, DUR);
+        update(t);
+    };
+    window.__play = function () { playing = true; syncPlayIcon(); };
+    window.__pause = function () { playing = false; syncPlayIcon(); };
+
+    if (STILL) {
+        document.body.classList.add('still');
+        t = clamp(parseFloat(params.get('t') || '0'), 0, DUR);
+        update(t);
+    } else {
+        if (params.has('t')) t = clamp(parseFloat(params.get('t')) || 0, 0, DUR);
+        update(t);
+        requestAnimationFrame(tick);
+    }
+})();
+</script>
+</body>
+</html>

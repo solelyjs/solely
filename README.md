@@ -14,6 +14,15 @@
 
 </div>
 
+## 🎬 工作原理演示
+
+[![Solely 工作原理演示](https://raw.githubusercontent.com/solelyjs/solely/main/docs/motion/poster.png)](https://solelyjs.github.io/solely/)
+
+54 秒动画演示 Solely 从模板到 DOM 的完整链路：模板 → AST → IR → 渲染函数 → 响应式更新。
+
+- 在线观看：<https://solelyjs.github.io/solely/>
+- 本地打开：[docs/motion/index.html](./docs/motion/index.html)（支持 `?clean` 隐藏控制条、`?still&t=20` 静帧）
+
 ## ✨ 核心特性
 
 - **🚀 高性能**：轻量级架构，浏览器运行时零依赖（`magic-string` 仅构建期使用），快速渲染
@@ -23,11 +32,12 @@
 - **🧩 Web 组件**：原生 Web 组件支持，可自定义元素
 - **🛡️ 安全可靠**：编译时模板固定，文本节点自动转义，SVG 图标注入前消毒
 - **📦 插件系统**：灵活的插件扩展机制
-- **🧪 测试覆盖**：467 个单元测试，核心模块覆盖率门禁 80%+
+- **🧪 测试覆盖**：1800+ 个单元测试，全量源码覆盖率 90%+（门禁 80%+）
 - **🗺️ 路由支持**：内置路由系统，支持单页应用开发
 
 ## 📚 文档
 
+- [工作原理演示](./docs/motion/index.html) - 54 秒动画了解 Solely 从模板到 DOM 的完整链路
 - [快速开始指南](./docs/guide.md) - 从零开始学习 Solely
 - [API 文档](./docs/api.md) - 完整的 API 参考
 - [验证与发布检查清单](./docs/verification.md) - 改动后如何验证、发版前检查项
@@ -1478,9 +1488,9 @@ npm run test:ui
 npm run test:coverage
 ```
 
-> 当前测试套件包含 467 个单元测试，覆盖编译器、运行时、响应式系统、路由系统和组件接口等模块。
-> 覆盖率门禁（statements 80 / branches 75 / functions 85 / lines 80）针对编译器、运行时、响应式与路由核心模块；
-> `src/components/**` 暂不计入统计，组件测试仍在补齐中。
+> 当前测试套件包含 1800+ 个单元测试（60 个测试文件），覆盖编译器、运行时、响应式系统、路由系统和组件库等模块。
+> 覆盖率门禁（statements 80 / branches 75 / functions 85 / lines 80）针对 `src/` 全量源码，已包含 `src/components/**`；
+> 当前实测 statements / lines 约 90.7%、branches 约 82%、functions 约 92%。
 
 ## 🔧 构建和开发
 
