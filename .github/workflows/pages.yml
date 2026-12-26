@@ -1,3 +1,4 @@
+# 将 docs/motion 下的「Solely 工作原理」演示动画部署到 GitHub Pages
 name: Pages
 
 on:
