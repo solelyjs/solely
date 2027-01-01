@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **test**: 修复 Windows 下以小写盘符作为 cwd（Git Bash / cmd）运行 Vitest 4 时加载两份运行时实例、测试全部报找不到当前 suite 的问题，`npm test` 系列脚本改由 `scripts/run-vitest.mjs` 启动
+
+### Security
+
+- **deps**: 开发依赖安全升级（vitest 4.1.12、@vitest/coverage-v8 / @vitest/ui 4.1.12、vite-plugin-dts 5.1.2、jsdom 27.4.0、rimraf 6.1.7、vite 7.3.8），`npm audit` 从 35 个漏洞（6 critical）降至 0；不涉及库运行时依赖
+
 ## [0.9.3] - 2027-01-01
 
 ### Fixed
