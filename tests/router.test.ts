@@ -484,6 +484,77 @@ describe('Router Core', () => {
             expect(beforeEach).toHaveBeenCalledTimes(2);
         });
 
+        it('returns an error and settles readiness when guard redirects to the same target', async () => {
+            const beforeEach = vi.fn().mockReturnValue('/about');
+            router = new Router({
+                routes: mockRoutes,
+                mode: 'history',
+                beforeEach,
+            });
+
+            const result = await router.navigate('/about');
+            expect(result.success).toBe(false);
+            expect(result.error).toMatch(/Circular guard redirect/);
+            expect(beforeEach).toHaveBeenCalledTimes(1);
+            expect(router.hasNavigated).toBe(true);
+            expect(await router.isReady().then(() => 'ready')).toBe('ready');
+        });
+
+        it('detects a ping-pong redirect loop between guard targets', async () => {
+            const beforeEach = vi
+                .fn()
+                .mockImplementation((to: { fullPath: string }) => (to.fullPath === '/about' ? '/' : '/about'));
+            router = new Router({
+                routes: mockRoutes,
+                mode: 'history',
+                beforeEach,
+            });
+
+            const result = await router.navigate('/about');
+            expect(result.success).toBe(false);
+            expect(result.error).toMatch(/Circular guard redirect/);
+            expect(beforeEach).toHaveBeenCalledTimes(2);
+            expect(router.getCurrentRoute()).toBeNull();
+        });
+
+        it('stops guard redirect chains after the maximum number of hops', async () => {
+            let calls = 0;
+            const beforeEach = vi.fn().mockImplementation((to: { fullPath: string }) => {
+                calls++;
+                return `/user/${Number(to.fullPath.split('/')[2]) + 1}`;
+            });
+            router = new Router({
+                routes: mockRoutes,
+                mode: 'history',
+                beforeEach,
+            });
+
+            const result = await router.navigate('/user/1');
+            expect(result.success).toBe(false);
+            expect(result.error).toMatch(/Too many guard redirects/);
+            expect(calls).toBe(11);
+            expect(router.hasNavigated).toBe(true);
+        });
+
+        it('allows exactly the maximum number of guard redirects', async () => {
+            let calls = 0;
+            const beforeEach = vi.fn().mockImplementation((to: { fullPath: string }) => {
+                calls++;
+                if (calls > 10) return true;
+                return `/user/${Number(to.fullPath.split('/')[2]) + 1}`;
+            });
+            router = new Router({
+                routes: mockRoutes,
+                mode: 'history',
+                beforeEach,
+            });
+
+            const result = await router.navigate('/user/1');
+            expect(result.success).toBe(true);
+            expect(calls).toBe(11);
+            expect(router.getCurrentRoute()?.fullPath).toBe('/user/11');
+        });
+
         it('should support async guard', async () => {
             const beforeEach = vi.fn().mockResolvedValue(true);
             router = new Router({

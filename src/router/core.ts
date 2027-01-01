@@ -126,6 +126,8 @@ export class Router {
     }
 
     private static readonly MAX_REDIRECTS = 20;
+    /** beforeEach 守卫返回字符串时最多允许成功执行的重定向次数（防止异常守卫导致无限递归） */
+    private static readonly MAX_GUARD_REDIRECTS = 10;
 
     // ── 核心匹配逻辑 ────────────────────────────────────
     public matchRoute(path: string = '/'): RouteMatch | null {
@@ -309,16 +311,36 @@ export class Router {
         }
     }
 
-    public async navigate(
+    public navigate(
         path: string = '/',
         replace: boolean = false,
         fromEvent: boolean = false,
+    ): Promise<NavigationResult> {
+        return this.navigateInternal(path, replace, fromEvent, new Set<string>(), 0);
+    }
+
+    private async navigateInternal(
+        path: string,
+        replace: boolean,
+        fromEvent: boolean,
+        visited: Set<string>,
+        guardRedirects: number,
     ): Promise<NavigationResult> {
         const navId = ++this.navigationId;
         this.pendingNavId = navId;
 
         try {
             const safePath = this.normalizePath(path);
+
+            // 静态路由配置里的 redirect 由 matchRouteInternal 负责限流与环检测；
+            // 这里防护的是 beforeEach 返回字符串导致的自递归：一旦守卫在环里
+            // 反复返回字符串，旧实现会无限递归，首次导航永远不 settle。
+            if (visited.has(safePath)) {
+                const message = `Circular guard redirect detected: ${safePath}`;
+                if (IS_DEV) console.error(`[Router] ${message}`);
+                return { success: false, error: message };
+            }
+            visited.add(safePath);
 
             const from = this.currentRoute;
             const to = this.matchRoute(safePath);
@@ -331,7 +353,17 @@ export class Router {
                     const result = await this.beforeEachGuard(to, from);
                     if (navId !== this.navigationId) return { success: false, cancelled: true };
                     if (result === false) return { success: false, cancelled: true };
-                    if (typeof result === 'string') return this.navigate(result, replace);
+                    if (typeof result === 'string') {
+                        // 上限判断放在「准备继续跳转」处：恰好 MAX_GUARD_REDIRECTS 次重定向的
+                        // 合法链路可以正常落地，第 MAX_GUARD_REDIRECTS + 1 次才报错
+                        if (guardRedirects >= Router.MAX_GUARD_REDIRECTS) {
+                            const max = Router.MAX_GUARD_REDIRECTS;
+                            const message = `Too many guard redirects (max ${max}), last path: ${safePath}`;
+                            if (IS_DEV) console.error(`[Router] ${message}`);
+                            return { success: false, error: message };
+                        }
+                        return this.navigateInternal(result, replace, false, visited, guardRedirects + 1);
+                    }
                 } catch (error) {
                     if (navId !== this.navigationId) return { success: false, cancelled: true };
                     return { success: false, error: error instanceof Error ? error.message : 'Guard Error' };
