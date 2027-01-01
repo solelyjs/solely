@@ -971,6 +971,216 @@ test('掩码后的文本与原文逐字符对齐', () => {
     assert.ok(masked.includes('class X {}'));
 });
 
+test('方法返回字符串字面量联合类型且方法体含 <= 时，不吞掉后续成员', () => {
+    const source = [
+        'class X {',
+        "  getTokenStatusKind(): 'active' | 'revoked' | 'expired' {",
+        '    return new Date(0).getTime() <= Date.now() ? "active" : "revoked";',
+        '  }',
+        '  getTokenStatus(): string {',
+        '    return this.getTokenStatusKind();',
+        '  }',
+        '  setTokenFilter(filter: string): void {',
+        '    this.filter = filter;',
+        '  }',
+        '  countTokens(): number { return 0; }',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['getTokenStatusKind', 'getTokenStatus', 'setTokenFilter', 'countTokens'],
+    );
+    assert.strictEqual(members[0].returnType, "'active' | 'revoked' | 'expired'");
+});
+
+test('方法返回字符串字面量联合类型且方法体含 <= 时，模板引用不误报未定义', () => {
+    const ws = makeWorkspace();
+    const document = makeComponent(ws, {
+        html: '<div>{{ this.getTokenStatus() }}{{ this.countTokens() }}</div>',
+        ts: [
+            "import { BaseElement } from 'solely';",
+            "import tpl from './index.html?solely';",
+            "type TokenStatus = 'active' | 'revoked' | 'expired';",
+            'class X extends BaseElement<Data> {',
+            "  getTokenStatusKind(): 'active' | 'revoked' | 'expired' {",
+            '    return new Date(0).getTime() <= Date.now() ? "active" : "revoked";',
+            '  }',
+            '  getTokenStatus(): TokenStatus {',
+            '    return this.getTokenStatusKind();',
+            '  }',
+            '  setTokenFilter(filter: TokenStatus | "all"): void {}',
+            '  countTokens(): number { return 0; }',
+            '  getFilteredTokens = (): string[] => this.items.filter(item => item.active);',
+            '}',
+        ].join('\n'),
+    });
+
+    assert.deepStrictEqual(messages(parser.validateReferences(document)), []);
+});
+
+test('方法返回条件类型 / import 类型时返回类型完整且后续成员不被吞', () => {
+    const source = [
+        'class X {',
+        '  getMode<T>(): T extends string ? number : boolean {',
+        '    return true;',
+        '  }',
+        "  getThing(): import('./x').Foo {",
+        '    return null;',
+        '  }',
+        '  getState(): { ok: boolean };',
+        '  after(): void {}',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['getMode', 'getThing', 'getState', 'after'],
+    );
+    assert.strictEqual(members[0].returnType, 'T extends string ? number : boolean');
+    assert.strictEqual(members[1].returnType, "import('./x').Foo");
+    assert.strictEqual(members[2].returnType, '{ ok: boolean }');
+    assert.strictEqual(members[2].hasBody, false);
+});
+
+test('类型注解里的注释不会让箭头字段退化成属性', () => {
+    const source = [
+        'class X {',
+        '  handler: (e: Event) /* c */ => void = (e) => {};',
+        '  fn = (a: string) : /* c */ number => a.length;',
+        '  getState(): /* c */ { ok: boolean };',
+        '  after() {}',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['handler', 'fn', 'getState', 'after'],
+    );
+    const byName = Object.fromEntries(members.map(m => [m.name, m]));
+    assert.strictEqual(byName.handler.kind, 'arrow');
+    assert.strictEqual(byName.handler.returnType, 'void');
+    assert.strictEqual(byName.fn.kind, 'arrow');
+    assert.strictEqual(byName.fn.returnType, 'number');
+    assert.strictEqual(byName.getState.kind, 'method');
+    assert.strictEqual(byName.getState.returnType, '{ ok: boolean }');
+});
+
+test('无分号的属性（含字面量联合类型）后跟新成员时，不吞掉后续成员', () => {
+    const source = [
+        'class X {',
+        "  status: 'a' | 'b'",
+        '  next(): number { return 1; }',
+        '  label: string',
+        '  after(): void {}',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['status', 'next', 'label', 'after'],
+    );
+    assert.strictEqual(members[0].kind, 'property');
+    assert.strictEqual(members[1].kind, 'method');
+    assert.strictEqual(members[1].returnType, 'number');
+    assert.strictEqual(members[2].kind, 'property');
+    assert.strictEqual(members[3].kind, 'method');
+});
+
+test('无分号的对象类型返回后接新成员时，不误判为方法体', () => {
+    const source = [
+        'class X {',
+        '  getState(): { ok: boolean }',
+        '  next(): number { return 1; }',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['getState', 'next'],
+    );
+    assert.strictEqual(members[0].returnType, '{ ok: boolean }');
+    assert.strictEqual(members[0].hasBody, false);
+    assert.strictEqual(members[1].returnType, 'number');
+});
+
+test('回退路径下对象类型后的联合 / 交叉 / 数组续写不被截断', () => {
+    const source = [
+        'class X {',
+        '  foo(): | { a: number } | { b: string } {',
+        '    return null;',
+        '  }',
+        '  bar(): Promise <{ a: number }> | { b: string } | null {',
+        '    return null;',
+        '  }',
+        '  after(): void {}',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.deepStrictEqual(
+        members.map(m => m.name),
+        ['foo', 'bar', 'after'],
+    );
+    assert.strictEqual(members[0].returnType, '| { a: number } | { b: string }');
+    assert.strictEqual(members[1].returnType, 'Promise <{ a: number }> | { b: string } | null');
+});
+
+test('类型里的块注释被去掉后不会把两侧 token 粘在一起', () => {
+    const source = [
+        'class X {',
+        '  getValue(): typeof/*c*/Bar {',
+        '    return null;',
+        '  }',
+        '}',
+    ].join('\n');
+    const masked = tsSource.maskTypeScript(source);
+    const classes = tsSource.listClasses(masked);
+    assert.strictEqual(classes.length, 1);
+
+    const members = tsSource.scanClassMembers(source, masked, classes[0].bodyStart, classes[0].bodyEnd);
+    assert.strictEqual(members[0].returnType, 'typeof Bar');
+});
+
+test('注解里带注释的箭头字段在模板里不误报未定义', () => {
+    const ws = makeWorkspace();
+    const document = makeComponent(ws, {
+        html: '<button @click="this.handler()">点击</button>',
+        ts: [
+            "import { BaseElement } from 'solely';",
+            "import tpl from './index.html?solely';",
+            'class X extends BaseElement<Data> {',
+            '  handler: (e: Event) /* c */ => void = (e) => {};',
+            '}',
+        ].join('\n'),
+    });
+
+    assert.deepStrictEqual(messages(parser.validateReferences(document)), []);
+});
+
 /* ============================================================
  * 箭头函数成员
  * ============================================================ */

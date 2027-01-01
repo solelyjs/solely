@@ -566,8 +566,12 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
             let returnType: string | null = null;
             let cursor = afterParams;
             if (masked[cursor] === ':') {
-                const typeEnd = scanTypeEnd(masked, cursor + 1, bodyEnd);
-                returnType = source.slice(cursor + 1, typeEnd).trim();
+                // 优先用按类型语法解析的 scanType；解析失败或停在半路时退回启发式的 scanTypeEnd
+                let typeEnd = scanType(source, masked, cursor + 1, bodyEnd);
+                if (typeEnd <= cursor + 1 || !isTypeEndAt(source, masked, typeEnd, bodyEnd)) {
+                    typeEnd = scanTypeEnd(masked, cursor + 1, bodyEnd);
+                }
+                returnType = readTypeText(source, masked, cursor + 1, typeEnd);
                 cursor = skipSpaces(masked, typeEnd);
             }
 
@@ -586,7 +590,7 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
 
         // 箭头函数字段：name = (...) => {}
         if (masked[i] === '=') {
-            const arrow = tryParseArrow(masked, i + 1, bodyEnd);
+            const arrow = tryParseArrow(source, masked, i + 1, bodyEnd);
             if (arrow) {
                 members.push({
                     name,
@@ -608,11 +612,14 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
         // 属性：name: Type = ...
         // 也可能是带类型注解的箭头函数：name: (e: Event) => void = (e) => {}
         if (masked[i] === ':') {
-            const typeEnd = scanType(masked, i + 1, bodyEnd);
+            let typeEnd = scanType(source, masked, i + 1, bodyEnd);
+            if (typeEnd > i + 1 && !isTypeEndAt(source, masked, typeEnd, bodyEnd)) {
+                typeEnd = i + 1;
+            }
             if (typeEnd > i + 1) {
                 const afterType = skipSpaces(masked, typeEnd);
                 if (masked[afterType] === '=') {
-                    const arrow = tryParseArrow(masked, afterType + 1, bodyEnd);
+                    const arrow = tryParseArrow(source, masked, afterType + 1, bodyEnd);
                     if (arrow) {
                         // 标注是函数类型时以标注为准：`handleClick: (e: Event) => void = (e) => {}`
                         const annotated = splitFunctionType(source, masked, i + 1, typeEnd);
@@ -632,8 +639,13 @@ export function scanClassMembers(source: string, masked: string, bodyStart: numb
                         i = arrow.bodyEnd + 1;
                         continue;
                     }
+                    i = skipToMemberBoundary(masked, typeEnd, bodyEnd);
+                } else {
+                    // 没有初始化器：typeEnd 已经指向类型之后的 token（无分号换行时
+                    // 就是下一个成员的起点），不能再从 typeEnd 调 skipToMemberBoundary，
+                    // 否则会把下一个成员整段跳过
+                    i = typeEnd;
                 }
-                i = skipToMemberBoundary(masked, typeEnd, bodyEnd);
                 members.push({ name, kind: 'property', params: '', returnType: null, nameIndex, doc, hasBody: false });
                 continue;
             }
@@ -665,31 +677,151 @@ interface ArrowInfo {
 const TYPE_KEYWORDS = new Set(['keyof', 'typeof', 'readonly', 'infer', 'new', 'unique']);
 
 /**
+ * 跳过类型里的空白与注释，但不跳过字符串字面量。
+ *
+ * 不能直接用 `skipSpaces(masked, ...)`：字符串字面量类型（`'a' | 'b'`）
+ * 在 masked 里整段是空白，会被一并跳过；也不能只看原文空白，否则注释
+ * （masked 里是空白）会卡住解析。这里按原文跳过空白，并按 masked 识别
+ * 注释后整段跳过。
+ */
+function skipTypeSpaces(source: string, masked: string, from: number, limit: number): number {
+    let i = from;
+    while (i < limit) {
+        const c = source[i];
+        if (/\s/.test(c)) {
+            i++;
+            continue;
+        }
+        // 注释在 masked 里被抹成空白：`//` 到行尾，`/* ... *\/` 到闭合
+        if (masked[i] === ' ' && c === '/') {
+            const next = source[i + 1];
+            if (next === '/') {
+                const nl = masked.indexOf('\n', i);
+                i = nl === -1 || nl > limit ? limit : nl;
+                continue;
+            }
+            if (next === '*') {
+                const close = source.indexOf('*/', i + 2);
+                i = close === -1 ? limit : Math.min(limit, close + 2);
+                continue;
+            }
+        }
+        break;
+    }
+    return i;
+}
+
+/** 读取 `from` 处的字符串 / 模板字符串字面量，返回结束后下标；不是字面量返回 `from` */
+function skipSourceStringLiteral(source: string, from: number, limit: number): number {
+    const quote = source[from];
+    if (quote !== "'" && quote !== '"' && quote !== '`') return from;
+    let i = from + 1;
+    while (i < limit) {
+        if (source[i] === '\\') {
+            i += 2;
+            continue;
+        }
+        if (source[i] === quote) return i + 1;
+        i++;
+    }
+    return from;
+}
+
+/**
+ * 读取类型原文用于展示：保留字符串字面量，去掉类型里的注释。
+ * （直接切 source 会把注释带进 hover 签名，切 masked 又会把字面量抹成空白）
+ */
+function readTypeText(source: string, masked: string, start: number, end: number): string {
+    let out = '';
+    let i = start;
+    while (i < end) {
+        const c = source[i];
+        if (c === "'" || c === '"' || c === '`') {
+            const quote = c;
+            let j = i + 1;
+            while (j < end) {
+                if (source[j] === '\\') {
+                    j += 2;
+                    continue;
+                }
+                if (source[j] === quote) {
+                    j++;
+                    break;
+                }
+                j++;
+            }
+            const stop = Math.min(j, end);
+            out += source.slice(i, stop);
+            i = stop;
+            continue;
+        }
+        if (masked[i] === ' ' && c === '/' && i + 1 < end) {
+            const next = source[i + 1];
+            if (next === '/') {
+                const nl = source.indexOf('\n', i);
+                i = nl === -1 || nl >= end ? end : nl;
+                continue;
+            }
+            if (next === '*') {
+                const close = source.indexOf('*/', i + 2);
+                i = close === -1 || close + 2 > end ? end : close + 2;
+                // 块注释贴在两个 token 中间时补空格，避免 `typeof/*c*/Bar` 粘成 `typeofBar`
+                if (out.length > 0 && /[\w$]$/.test(out) && i < end && /[\w$]/.test(source[i])) {
+                    out += ' ';
+                }
+                continue;
+            }
+        }
+        out += c;
+        i++;
+    }
+    return out.trim();
+}
+
+/**
  * 按类型语法扫描类型表达式，返回「类型结束」后的下标；解析失败返回 `from`。
  *
  * 与 `scanTypeEnd` 的启发式不同，这里能区分：
  * - 函数类型里的 `=>`（`(e: Event) => void` 属于类型）
  * - 箭头函数体的 `=>`（`(): Promise<void> => {}` 属于函数体）
+ * - 字符串字面量类型（`'active' | 'revoked'`，masked 里是空白，需回 source 识别）
  * 之前用 `scanTypeEnd` 会把 `=> body` 一起吃进类型，导致带返回类型注解的
  * 箭头函数字段被误判成普通属性。
  */
-function scanType(masked: string, from: number, limit: number): number {
-    let i = scanTypePrimary(masked, from, limit);
+function scanType(source: string, masked: string, from: number, limit: number): number {
+    let i = scanTypePrimary(source, masked, from, limit);
     if (i <= from) return from;
 
     while (true) {
-        i = skipSpaces(masked, i);
+        i = skipTypeSpaces(source, masked, i, limit);
         if (i >= limit) return i;
+
+        // 条件类型：`T extends U ? X : Y`（可嵌套）
+        const word = readIdentifier(masked, i);
+        if (word && word.value === 'extends') {
+            const checkEnd = scanType(source, masked, i + word.value.length, limit);
+            if (checkEnd <= i + word.value.length) return i;
+            let p = skipTypeSpaces(source, masked, checkEnd, limit);
+            if (masked[p] !== '?') return i;
+            const trueEnd = scanType(source, masked, p + 1, limit);
+            if (trueEnd <= p + 1) return i;
+            p = skipTypeSpaces(source, masked, trueEnd, limit);
+            if (masked[p] !== ':') return i;
+            const falseEnd = scanType(source, masked, p + 1, limit);
+            if (falseEnd <= p + 1) return i;
+            i = falseEnd;
+            continue;
+        }
 
         const c = masked[i];
         if (c === '|' || c === '&') {
-            const next = scanTypePrimary(masked, i + 1, limit);
+            const next = scanTypePrimary(source, masked, i + 1, limit);
             if (next <= i + 1) return i;
             i = next;
             continue;
         }
         if (c === '[') {
-            // 数组类型 T[]
+            // 数组类型 T[] / 索引访问 T[K]
             const close = findMatchingBracket(masked, i);
             if (close === -1 || close >= limit) return i;
             i = close + 1;
@@ -715,15 +847,19 @@ function looksLikeFunctionTypeParams(content: string): boolean {
     return true;
 }
 
-function scanTypePrimary(masked: string, from: number, limit: number): number {
-    let i = skipSpaces(masked, from);
+function scanTypePrimary(source: string, masked: string, from: number, limit: number): number {
+    const i = skipTypeSpaces(source, masked, from, limit);
     if (i >= limit) return from;
+
+    // 字符串字面量类型：`'active' | 'revoked'`（masked 里是空白，只能回原文看）
+    const literalEnd = skipSourceStringLiteral(source, i, limit);
+    if (literalEnd > i) return literalEnd;
 
     const prefix = readIdentifier(masked, i);
     if (prefix && TYPE_KEYWORDS.has(prefix.value)) {
-        const after = skipSpaces(masked, i + prefix.value.length);
+        const after = skipTypeSpaces(source, masked, i + prefix.value.length, limit);
         if (after > i + prefix.value.length && after < limit) {
-            const inner = scanTypePrimary(masked, after, limit);
+            const inner = scanTypePrimary(source, masked, after, limit);
             if (inner > after) return inner;
         }
         return i + prefix.value.length;
@@ -734,10 +870,10 @@ function scanTypePrimary(masked: string, from: number, limit: number): number {
     if (c === '(') {
         const close = findMatchingBracket(masked, i);
         if (close === -1 || close >= limit) return from;
-        const after = skipSpaces(masked, close + 1);
+        const after = skipTypeSpaces(source, masked, close + 1, limit);
         // `(e: Event) => void` 是函数类型；`(A | B) => ...` 里括号只是类型分组
         if (masked.startsWith('=>', after) && looksLikeFunctionTypeParams(masked.slice(i + 1, close))) {
-            const body = scanType(masked, after + 2, limit);
+            const body = scanType(source, masked, after + 2, limit);
             return body > after + 2 ? body : after + 2;
         }
         return close + 1;
@@ -754,7 +890,7 @@ function scanTypePrimary(masked: string, from: number, limit: number): number {
         // 泛型函数类型：`<T>(v: T) => T`
         const afterAngle = skipAngle(masked, i);
         if (afterAngle <= i) return from;
-        return scanTypePrimary(masked, afterAngle, limit);
+        return scanTypePrimary(source, masked, afterAngle, limit);
     }
 
     if (/[0-9+\-]/.test(c)) {
@@ -767,6 +903,12 @@ function scanTypePrimary(masked: string, from: number, limit: number): number {
     if (!token) return from;
 
     let end = token.index + token.value.length;
+    // `import('./x').Foo` 类型
+    if (token.value === 'import' && masked[end] === '(') {
+        const close = findMatchingBracket(masked, end);
+        if (close === -1 || close >= limit) return from;
+        end = close + 1;
+    }
     // 限定名 A.B
     while (masked[end] === '.') {
         const next = readIdentifier(masked, end + 1);
@@ -782,6 +924,26 @@ function scanTypePrimary(masked: string, from: number, limit: number): number {
 }
 
 /**
+ * 类型解析结束后，下一个有效字符必须像类型的终止符，否则说明 `scanType`
+ * 停在了不认识的语法中途，调用方应回退到启发式扫描（`scanTypeEnd`）。
+ */
+function isTypeEndAt(source: string, masked: string, position: number, limit: number): boolean {
+    const i = skipTypeSpaces(source, masked, position, limit);
+    if (i >= limit) return true;
+    const c = masked[i];
+    if (c === '{' || c === '=' || c === ';' || c === '}' || c === ')' || c === ',') return true;
+    // 无分号写法：跨行后的新成员声明。
+    // 注意 scanType 返回前已经跳过尾部空白，position 通常已落在新 token 上，
+    // 所以往前回溯到行首判断是否换行（`extends` / `?` / `:` 等中途停点不在行首）
+    if (NEXT_MEMBER_RE.test(masked.slice(i, Math.min(limit, i + MEMBER_LOOKAHEAD)))) {
+        let k = i - 1;
+        while (k >= 0 && (masked[k] === ' ' || masked[k] === '\t' || masked[k] === '\r')) k--;
+        if (k < 0 || masked[k] === '\n') return true;
+    }
+    return false;
+}
+
+/**
  * 从函数类型的注解里拆出参数和返回类型：`(e: Event) => void`。
  * 不是函数类型时返回 null。
  */
@@ -791,35 +953,35 @@ function splitFunctionType(
     start: number,
     end: number,
 ): { params: string; returnType: string } | null {
-    const i = skipSpaces(masked, start);
+    const i = skipTypeSpaces(source, masked, start, end);
     if (masked[i] !== '(') return null;
 
     const close = findMatchingBracket(masked, i);
     if (close === -1 || close >= end) return null;
 
-    const after = skipSpaces(masked, close + 1);
+    const after = skipTypeSpaces(source, masked, close + 1, end);
     if (!masked.startsWith('=>', after)) return null;
 
-    const returnEnd = scanType(masked, after + 2, end);
+    const returnEnd = scanType(source, masked, after + 2, end);
     if (returnEnd <= after + 2) return null;
 
     return {
         params: source.slice(i + 1, close).trim(),
-        returnType: source.slice(after + 2, returnEnd).trim(),
+        returnType: readTypeText(source, masked, after + 2, returnEnd),
     };
 }
 
-function tryParseArrow(masked: string, from: number, limit: number): ArrowInfo | null {
-    let i = skipSpaces(masked, from);
+function tryParseArrow(source: string, masked: string, from: number, limit: number): ArrowInfo | null {
+    let i = skipTypeSpaces(source, masked, from, limit);
 
     // async，允许 `async()` 紧贴写法
     if (masked.startsWith('async', i) && !IDENT_PART.test(masked[i + 5] ?? '')) {
-        i = skipSpaces(masked, i + 5);
+        i = skipTypeSpaces(source, masked, i + 5, limit);
     }
 
     if (masked[i] === '<') {
         const afterAngle = skipAngle(masked, i);
-        if (afterAngle > i) i = skipSpaces(masked, afterAngle);
+        if (afterAngle > i) i = skipTypeSpaces(source, masked, afterAngle, limit);
     }
 
     let paramsStart: number;
@@ -840,17 +1002,17 @@ function tryParseArrow(masked: string, from: number, limit: number): ArrowInfo |
         i = paramsEnd;
     }
 
-    let cursor = skipSpaces(masked, i);
+    let cursor = skipTypeSpaces(source, masked, i, limit);
     let returnType: string | null = null;
     if (masked[cursor] === ':') {
-        const typeEnd = scanType(masked, cursor + 1, limit);
+        const typeEnd = scanType(source, masked, cursor + 1, limit);
         if (typeEnd <= cursor + 1) return null;
-        returnType = masked.slice(cursor + 1, typeEnd).trim();
-        cursor = skipSpaces(masked, typeEnd);
+        returnType = readTypeText(source, masked, cursor + 1, typeEnd);
+        cursor = skipTypeSpaces(source, masked, typeEnd, limit);
     }
 
     if (!masked.startsWith('=>', cursor)) return null;
-    cursor = skipSpaces(masked, cursor + 2);
+    cursor = skipTypeSpaces(source, masked, cursor + 2, limit);
 
     if (masked[cursor] === '{') {
         const close = findMatchingBracket(masked, cursor);
@@ -871,6 +1033,19 @@ export const MEMBER_LOOKAHEAD = 200;
  * 这些字符之后出现的 `{` 属于「类型里的对象字面量」，而不是方法体
  */
 const TYPE_CONTINUES = new Set([':', '|', '&', ',', '(', '[', '<', '?', '=']);
+
+/**
+ * 对象字面量类型后面是否还有类型续写（联合 / 交叉 / 数组索引 / 条件类型等）。
+ * 有续写说明它处在类型中间，`{` 是类型对象而不是方法体。
+ */
+function isTypeContinuation(masked: string, index: number): boolean {
+    const c = masked[index];
+    if (c === '|' || c === '&' || c === '[' || c === '.' || c === '<' || c === ':' || c === '>') {
+        return true;
+    }
+    if (masked.startsWith('extends', index) && !IDENT_PART.test(masked[index + 7] ?? '')) return true;
+    return false;
+}
 
 /**
  * 类型注解的启发式结束位置扫描。
@@ -910,9 +1085,14 @@ function scanTypeEnd(masked: string, from: number, limit: number): number {
             continue;
         }
 
-        if (c === '<') angle++;
-        else if (c === '>') {
-            if (angle > 0) angle--;
+        if (c === '<') {
+            // `<=` / `<<` 是比较 / 移位运算符，不是泛型开括号；
+            // 误当成泛型会让 angle 永远归不了零，后续成员会被整段吞掉
+            const next = masked[i + 1];
+            if (next !== '=' && next !== '<') angle++;
+        } else if (c === '>') {
+            // `=>` / `>=` 里的 `>` 不是泛型闭括号
+            if (masked[i - 1] !== '=' && masked[i + 1] !== '=' && angle > 0) angle--;
         } else if (c === '(') round++;
         else if (c === ')') {
             if (round > 0) round--;
@@ -922,7 +1102,18 @@ function scanTypeEnd(masked: string, from: number, limit: number): number {
         else if (c === '{') {
             if (angle === 0 && round === 0 && square === 0 && curly === 0) {
                 if (prevSignificant === '' || TYPE_CONTINUES.has(prevSignificant)) {
-                    // 返回类型本身就是对象字面量，整体吞掉后继续扫
+                    // 返回类型里的对象字面量后面可能是方法体的 `{`、`;`（抽象方法 / .d.ts），
+                    // 也可能是联合 / 交叉 / 数组 / 条件类型续写；若匹配的 `}` 之后
+                    // 哪种都不是，说明这个 `{` 其实是方法体（典型场景：
+                    // `getKind(): 'a' | 'b' { ... }`，字面量在 masked 里是空白）
+                    const close = findMatchingBracket(masked, i);
+                    if (close !== -1) {
+                        const afterClose = skipSpaces(masked, close + 1);
+                        const terminator = masked[afterClose];
+                        if (terminator !== '{' && terminator !== ';' && !isTypeContinuation(masked, afterClose)) {
+                            return i;
+                        }
+                    }
                     curly++;
                     prevSignificant = c;
                     continue;
