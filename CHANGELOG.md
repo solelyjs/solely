@@ -10,6 +10,7 @@
 ### Fixed
 
 - **test**: 修复 Windows 下以小写盘符作为 cwd（Git Bash / cmd）运行 Vitest 4 时加载两份运行时实例、测试全部报找不到当前 suite 的问题，`npm test` 系列脚本改由 `scripts/run-vitest.mjs` 启动
+- **build**: 使用规范化路径作为 `preserveModulesRoot`，修复 Windows 下以小写盘符作为 cwd 构建时 Rollup 前缀匹配失败导致的产物路径异常
 
 ### Security
 

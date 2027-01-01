@@ -10,6 +10,13 @@ import { writeBuildMeta } from './scripts/dist-freshness.mjs';
 import pkg from './package.json';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/**
+ * Rollup 的 `preserveModulesRoot` 前缀匹配区分大小写。
+ * Windows 下若以小写盘符作为 cwd（Git Bash / cmd），模块 id 会带大写盘符，
+ * 而相对路径解析出的根目录仍是小写，导致剥离失败、产物路径异常。
+ * `fs.realpathSync.native` 返回与模块 id 一致的规范化路径。
+ */
+const srcRoot = fs.realpathSync.native(path.resolve(__dirname, 'src'));
 
 /**
  * 把主题变量 CSS 复制到 dist/components/theme/variables.css。
@@ -233,7 +240,6 @@ export default defineConfig(({ command, mode }) => {
             }),
             // 类型声明生成 - 保持目录结构
             dtsPlugin({
-                outDir,
                 entryRoot: 'src',
                 include: ['src/**/*.ts'],
                 exclude: ['test/**', 'tests/**', 'examples/**', '**/*.test.ts', '**/*.spec.ts'],
@@ -311,7 +317,7 @@ export default defineConfig(({ command, mode }) => {
                         dir: outDir,
                         // 关键：保持模块结构
                         preserveModules: true,
-                        preserveModulesRoot: 'src',
+                        preserveModulesRoot: srcRoot,
                         // 入口文件命名
                         entryFileNames: '[name].js',
                         // Chunk 文件命名
@@ -328,7 +334,7 @@ export default defineConfig(({ command, mode }) => {
                         format: 'cjs',
                         dir: outDir,
                         preserveModules: true,
-                        preserveModulesRoot: 'src',
+                        preserveModulesRoot: srcRoot,
                         entryFileNames: '[name].cjs',
                         chunkFileNames: 'shared/[name]-[hash].cjs',
                         exports: 'named',
