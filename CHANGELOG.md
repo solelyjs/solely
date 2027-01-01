@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [0.9.3] - 2027-01-01
+
+### Fixed
+
+- **router**: `beforeEach` 守卫返回字符串重定向时增加环路检测与最大跳转次数限制（10 次），超限时返回错误并正常结算就绪态，修复守卫重定向成环导致无限递归、首次导航永不完成、`router-view` 停留在占位状态的问题
+- **vscode-extension**: 修复成员扫描器把「返回字符串字面量联合类型的方法体」误判为类型字面量、并因 `<=` 等运算符误计入泛型计数而吞掉后续成员并误报「未定义」的问题；支持条件类型与 `import()` 返回类型，修正注释及无分号写法下的类型与成员边界
+
 ## [0.9.2] - 2026-12-21
 
 ### Added
@@ -1169,7 +1176,8 @@
 
 ---
 
-[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/solelyjs/solely/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/solelyjs/solely/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/solelyjs/solely/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/solelyjs/solely/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/solelyjs/solely/compare/v0.8.3...v0.9.0
